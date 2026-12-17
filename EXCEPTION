@@ -1,0 +1,28 @@
+Microsoft WebView2 SDK Linking Exception for PictLark
+Additional permission under section 7 of the GNU General Public License, version 3
+
+The copyright holders who apply this exception to their PictLark code grant
+the following additional permission, to the extent of their rights in that
+code. You may compile, link (statically or dynamically) or otherwise combine
+that code with the Microsoft WebView2 SDK headers and loader, including
+WebView2LoaderStatic.lib and WebView2Loader.dll, and convey the resulting
+combination. You may also use the combination with the separately installed
+Microsoft Edge WebView2 Runtime.
+
+When conveying such a combination, you need not supply the source code for
+the Microsoft WebView2 components identified above as part of the
+Corresponding Source solely by reason of that combination. All other
+requirements of the GNU GPL version 3 continue to apply to the covered code,
+including the requirement to provide the Corresponding Source for PictLark
+and its modifications under section 6 when conveying object code.
+
+This permission applies to the PictLark desktop launcher sources that refer
+to this file. It does not change the license of Microsoft components, grant
+rights to redistribute them beyond their own terms, or extend to independent
+third-party code. Retain all notices required by the applicable third-party
+licenses.
+
+If you modify the covered code, you may extend this permission to your
+changes if you hold the necessary rights. You need not do so. You may
+remove this permission as allowed by section 7 of the GNU GPL version 3.
+If you remove it, remove the corresponding exception notices as well.

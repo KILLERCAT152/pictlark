@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>PictLark · 本地创作</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m9.5 4 .5-2h4l.5 2 2.7 1.6 2.1-.5 2 3.5-1.6 1.5v3.7l1.6 1.6-2 3.5-2.1-.5L14.5 20l-.5 2h-4l-.5-2-2.7-1.6-2.1.5-2-3.5 1.6-1.6V10L2.7 8.6l2-3.5 2.1.5Z"/><circle cx="12" cy="12" r="3.6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 8V6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2H5l-2 8V8ZM3 18a2 2 0 0 0 2 2h13c1 0 2-.6 2.3-1.8L22 10h-2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 5v5h5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7 12 2ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-use" viewBox="0 0 24 24"><path d="M19 5 6 18m11 0H6V7"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 4c.8 6.4 2.6 8.2 9 9-6.4.8-8.2 2.6-9 9-.8-6.4-2.6-8.2-9-9 6.4-.8 8.2-2.6 9-9ZM19 1v6m-3-3h6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><path d="M5 7h2l2-3h6l2 3h2a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-anime" viewBox="0 0 24 24"><path d="M4 10 3 3l6 3a16 16 0 0 1 6 0l6-3-1 7a8 8 0 0 1 .8 5C19.4 23 4.6 23 3.2 15A8 8 0 0 1 4 10Zm4 2v2m8-2v2m-5 2 1 1 1-1"/></symbol>
+    <symbol id="i-cinematic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4M3 15h4M17 9h4m-4 6h4M7 12h10"/></symbol>
+    <symbol id="i-illustration" viewBox="0 0 24 24"><path d="m14 5 2-2a2.1 2.1 0 0 1 3 0l2 2a2.1 2.1 0 0 1 0 3l-2 2M14 5l5 5L9 20l-6 1 1-6Z"/></symbol>
+    <symbol id="i-oil" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.3-1.2 1.7-2.6-1.1-2.4.1-3.8 2.3-3.8h1.5c5.8 0 4.6-11.6-5.5-11.6Z"/><circle cx="8" cy="9" r=".8"/><circle cx="7" cy="14" r=".8"/><circle cx="12" cy="7" r=".8"/><circle cx="16.5" cy="9" r=".8"/></symbol>
+    <symbol id="i-3d" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.5 5.5a5.5 5.5 0 0 0-7.8 0l-.7.7-.7-.7a5.5 5.5 0 0 0-7.8 7.8l8.5 8 8.5-8a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12l-5-5m5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6m-6-6h10a7 7 0 0 1 7 7v1"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M10 10l8-8 4 4-8 8-5 1Z"/></symbol>
+  </svg>
+
+  <div id="shell">
+    <button id="scrim" type="button" aria-label="收起侧栏" hidden></button>
+    <aside id="sidebar" class="side" aria-label="创作导航">
+      <header class="brand">
+        <svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="#91f5d8" d="M2 23 13.3 4.5a2 2 0 0 1 3.4 0L20 10l-9.7 16H4a2 2 0 0 1-2-3Z"/>
+          <path fill="#4cc5b1" d="m10.3 26 10-16.5a2 2 0 0 1 3.4 0l3.2 5.4-7.2 11.8-4.9 5.2Z"/>
+          <path fill="#aff9d9" d="M14.8 31.9 22.1 20H29l4.6 7.6a2.8 2.8 0 0 1-2.4 4.3Z"/>
+        </svg>
+        PictLark
+        <button class="icon-button drawer-close" data-icon="close" aria-label="收起创作导航"></button>
+      </header>
+      <nav>
+        <button id="new" class="nav new" data-icon="plus">新建创作</button>
+        <button id="library" class="nav" data-icon="grid">作品库</button>
+      </nav>
+      <h2 class="recents-title">最近创作</h2>
+      <div id="sessions" class="scroll"></div>
+      <footer>
+        <button id="browser" class="nav" data-icon="globe" hidden>打开网页版</button>
+        <button id="output" class="nav" data-icon="folder">打开作品目录</button>
+        <button id="settings" class="nav" data-icon="settings">本机设置</button>
+      </footer>
+    </aside>
+
+    <main id="studio">
+      <header class="topbar">
+        <button id="nav-trigger" class="icon-button" data-icon="left" aria-label="切换创作导航" aria-controls="sidebar"></button>
+        <h1 id="page-title">创作空间</h1>
+        <button id="connection" title="查看本机设置"><span id="status-label">正在连接</span></button>
+        <button id="language" title="Switch to English" aria-label="Switch to English">EN</button>
+        <button id="options-trigger" class="icon-button" data-icon="right" aria-label="切换生成参数" aria-controls="options"></button>
+      </header>
+
+      <section id="welcome" class="scroll" aria-label="灵感示例">
+        <div class="content inspiration">
+          <article id="hero">
+            <img id="cover" alt="">
+            <div class="hero-top">
+              <span class="badge" data-icon="spark">灵感示例</span>
+              <button id="expand" class="icon-button" data-icon="expand" aria-label="放大示例" disabled></button>
+            </div>
+            <div class="hero-info">
+              <div><h2 id="cover-title"></h2><p id="cover-prompt">正在加载示例…</p></div>
+              <button id="apply-example" class="button" data-icon="use" disabled>使用示例</button>
+            </div>
+          </article>
+          <div id="suggestions"></div>
+        </div>
+      </section>
+
+      <section id="timeline" class="scroll" aria-label="创作记录" hidden>
+        <div id="thread" class="content"></div>
+      </section>
+      <section id="gallery" class="scroll" aria-label="作品库" hidden>
+        <div class="gallery-nav">
+          <button id="back" data-icon="reply">返回创作</button>
+          <button id="all" aria-pressed="true">全部作品</button>
+          <button id="favorites" aria-pressed="false" data-icon="heart">收藏</button>
+          <span id="total"></span>
+        </div>
+        <div id="works"></div>
+      </section>
+
+      <div id="compose" class="content">
+        <div id="context" class="context" hidden>
+          <span id="context-label" data-icon="reply">在选定的描述上添加细节，原图不变</span>
+          <button id="disconnect">独立生成</button>
+        </div>
+        <p id="dictionary-hint" role="status" hidden>当前为简易词典模式，部分中文细节未识别，可改用英文关键词或启用离线翻译</p>
+        <div id="problem" role="alert" hidden>
+          <span id="error-message"></span>
+          <button id="hide-error" class="icon-button" data-icon="close" aria-label="隐藏提示"></button>
+        </div>
+        <div id="job" role="status" hidden>
+          <div><span id="job-text"></span><strong id="job-percent"></strong></div>
+          <progress id="progress" max="100" aria-label="生成进度"></progress>
+        </div>
+        <div class="composer">
+          <textarea id="prompt" rows="2" maxlength="1000" aria-label="描述想要的画面" placeholder="描述你想生成的画面，试试用中文输入…"></textarea>
+          <div class="compose-bar">
+            <button id="summary" data-icon="sliders" title="编辑生成参数"><span id="summary-text"></span></button>
+            <span id="char-count" hidden></span>
+            <kbd>Ctrl + Enter</kbd>
+            <button class="button primary" id="generate" data-icon="spark" disabled>生成图片</button>
+            <button class="button" id="cancel" data-icon="stop" hidden>取消生成</button>
+          </div>
+        </div>
+      </div>
+      <div id="toast" role="status" hidden></div>
+    </main>
+
+    <aside id="options" class="side" aria-label="生成参数">
+      <header class="side-heading">
+        <h2 data-icon="sliders">生成参数</h2>
+        <button class="icon-button" id="defaults" data-icon="reset" title="恢复默认参数" aria-label="恢复默认参数"></button>
+        <button class="icon-button drawer-close" data-icon="close" aria-label="收起生成参数"></button>
+      </header>
+      <div id="controls" class="scroll">
+        <div>
+          <label class="label" for="model">本地模型</label>
+          <div class="select" data-icon="layers">
+            <select id="model"><option value="">正在读取模型…</option></select>
+            <span data-icon="down"></span>
+          </div>
+        </div>
+        <div>
+          <div class="label"><span id="style-title">画面风格</span><button id="none" class="link" aria-pressed="true">默认</button></div>
+          <div id="styles" role="group" aria-labelledby="style-title"></div>
+        </div>
+        <div>
+          <div class="label"><span id="size-title">画面比例</span><small id="resolution"></small></div>
+          <div id="ratios" role="group" aria-labelledby="size-title"></div>
+        </div>
+        <div>
+          <div class="label" id="number-title">生成数量</div>
+          <div id="counts" role="group" aria-labelledby="number-title"></div>
+        </div>
+        <label class="memory">
+          <span>低显存模式<small>减少显存占用，速度可能变慢</small></span>
+          <input type="checkbox" role="switch" id="low" checked>
+        </label>
+        <details id="advanced">
+          <summary>高级设置<span data-icon="down"></span></summary>
+          <div class="fields">
+            <div>
+              <label class="label" for="seed">随机种子<small>−1 为随机</small></label>
+              <div class="seed-row">
+                <input type="number" id="seed" value="-1" min="-1" max="4294967295" step="1" required>
+                <button id="random" class="button">随机</button>
+              </div>
+            </div>
+            <div>
+              <label class="label" for="steps">采样步数<output id="steps-value" for="steps">20</output></label>
+              <input type="range" id="steps" min="4" max="40" value="20">
+            </div>
+            <div>
+              <label class="label" for="cfg">提示词引导强度 (CFG)<output id="cfg-value" for="cfg">7</output></label>
+              <input type="range" id="cfg" min="1" max="15" value="7" step="0.1">
+            </div>
+            <div>
+              <label class="label" for="negative">反向提示词</label>
+              <textarea id="negative" rows="3" maxlength="1000" placeholder="不希望出现的内容，例如模糊、文字"></textarea>
+            </div>
+          </div>
+        </details>
+      </div>
+      <footer class="hardware">
+        <div data-icon="chip"><span id="gpu-title">本机硬件</span></div>
+        <div id="gpu-meta">正在读取硬件信息…</div>
+        <progress id="vram" max="100" aria-label="显存占用" hidden></progress>
+      </footer>
+    </aside>
+  </div>
+
+  <dialog id="preferences" aria-labelledby="preferences-title">
+    <form id="prefs-form">
+      <header><h2 id="preferences-title">本机设置</h2><button type="button" class="icon-button dismiss" data-icon="close" aria-label="关闭设置"></button></header>
+      <div class="dialog-body scroll fields">
+        <div id="system-info"></div>
+        <div id="env-report" role="status" hidden></div>
+        <div>
+          <label for="comfy_dir" class="label">ComfyUI 目录</label>
+          <div class="path"><input type="text" id="comfy_dir" placeholder="包含 main.py 的文件夹"><button type="button" class="button" data-picker="comfy_dir">浏览</button></div>
+        </div>
+        <div>
+          <label for="python_exe" class="label">Python 解释器</label>
+          <div class="path"><input type="text" id="python_exe" placeholder="用于运行 ComfyUI 的 python.exe"><button type="button" class="button" data-picker="python_exe">浏览</button></div>
+        </div>
+        <div>
+          <label for="checkpoint_dirs" class="label">模型目录<small>每行一个文件夹</small></label>
+          <div class="path"><textarea id="checkpoint_dirs" rows="2"></textarea><button type="button" class="button" data-picker="checkpoint_dirs">添加</button></div>
+          <p id="scan-report" role="status" hidden></p>
+        </div>
+        <div>
+          <label for="output_dir" class="label">原图保存目录</label>
+          <div class="path"><input type="text" id="output_dir"><button type="button" class="button" data-picker="output_dir">浏览</button></div>
+        </div>
+        <div>
+          <label for="default_model" class="label">默认模型</label>
+          <div class="select"><select id="default_model"></select><span data-icon="down"></span></div>
+            <p class="hint" id="model-path" hidden></p>
+          <p class="hint">更改模型目录后，先保存设置，再回来选择新模型。</p>
+        </div>
+      </div>
+      <p id="prefs-error" class="dialog-error" role="alert" hidden></p>
+      <footer>
+        <button type="button" class="button" id="test-env">测试环境</button>
+        <button type="button" class="button dismiss">取消</button>
+        <button class="button primary" id="save-prefs">保存设置</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="viewer" aria-label="图片预览">
+    <button class="icon-button dismiss" data-icon="close" aria-label="关闭预览"></button>
+    <img id="full" alt="">
+    <div class="viewer-panel scroll">
+      <h2 id="full-title"></h2>
+      <p id="full-description"></p>
+      <div id="full-meta"></div>
+      <div id="full-actions" class="actions"></div>
+    </div>
+  </dialog>
+  <dialog id="confirmation" aria-labelledby="confirm-title">
+    <header><h2 id="confirm-title">从历史中移除这张作品？</h2></header>
+    <div class="dialog-body">作品库和最近创作会同步更新，电脑上的原图会保留。</div>
+    <p id="remove-error" class="dialog-error" role="alert" hidden></p>
+    <footer><button class="button dismiss">取消</button><button class="button danger" id="remove">确认移除</button></footer>
+  </dialog>
+</body>
+</html>
