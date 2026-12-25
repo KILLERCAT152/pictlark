@@ -1,37 +1,42 @@
 # PictLark · Local Image Studio
 
-[简体中文](README.zh-CN.md) · [Setup & troubleshooting](docs/guide.md) · [Contribute](CONTRIBUTING.md)
+[![Windows + Ubuntu CI](https://github.com/KILLERCAT152/pictlark/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KILLERCAT152/pictlark/actions/workflows/ci.yml)
+[Releases](https://github.com/KILLERCAT152/pictlark/releases) · [Issues](https://github.com/KILLERCAT152/pictlark/issues) · [简体中文](README.zh-CN.md) · [Setup & troubleshooting](docs/guide.md)
 
-Create a picture from a sentence with the SD 1.5 models you already have. PictLark runs on your PC as a Windows app or in a local browser tab. Both share one gallery, one render queue and your choice of English or Simplified Chinese.
+Turn a sentence into an image using a local ComfyUI installation. Pick a model, describe the picture and choose a shape. PictLark sets the resolution, steps and guidance for the selected architecture. The Windows app and local browser share one library, one render queue and a bilingual interface.
 
-![PictLark in English, with a mountain sunrise example and generation settings](docs/studio-en.png)
+![PictLark in English with the mountain sunrise example and model controls](docs/studio-en.png)
 
 ## First image
 
-**You need** a working [ComfyUI installation](https://github.com/Comfy-Org/ComfyUI), the Python interpreter it uses (3.12+ on Windows) and a complete SD 1.5 text-to-image checkpoint in `.safetensors` format. A Windows x64 PC with an NVIDIA GPU is the tested configuration. You can close the ComfyUI window. PictLark starts a separate worker using its built-in nodes.
+1. Bring a working [ComfyUI](https://github.com/Comfy-Org/ComfyUI) installation with its own Python 3.12+ and trusted `.safetensors` weights. You can close the ComfyUI window. PictLark uses an isolated worker with built-in nodes.
+2. Extract **PictLark-0.2.0-Windows-x64.zip** to a writable folder. Open **PictLark.exe** or **PictLark Web.cmd**. From a source checkout, use `python -B main.py` with Python 3.12+.
+3. Open **Local settings → Environment**. Choose ComfyUI and its Python. In **Image models**, add checkpoint folders or a root containing the separate components. **Rescan** pairs unique matches. Use **Add combination** if several files fit. Return to **Environment** to test the setup, then save.
+4. Select a model and try *a ginger cat by a window, raindrops, warm light*. On a small GPU, start with SD 1.5, one square image and **Low VRAM mode**. Press **Ctrl+Enter**. Find the PNG in **Library** or **Open output folder**.
 
-1. Extract the entire `PictLark-0.1.0-Windows-x64.zip` into a writable folder. Open **PictLark.exe** for the desktop app or **PictLark Web.cmd** for the browser. From a source checkout, run `python -B main.py` with Python 3.12+.
-2. Open **Local settings**. Check the paths to ComfyUI, its Python executable and your checkpoint folder. Keep the suggested output folder. Click **Test environment** to check Python, PyTorch, CUDA and skipped models. Then select **Save settings**. [See folder examples](docs/guide.md#paths).
-3. Select **Rainy afternoon** or type *a ginger cat by a window, raindrops, warm light*. Start with one square image and **Low VRAM mode**. Click **Generate** or press **Ctrl+Enter**.
-4. Find your PNG in **Library** or **Open output folder**. Removing a library entry keeps the original file.
+The ZIP includes the interface runtime and source. ComfyUI, AI dependencies, generation weights and the optional translator are separate. No API key is required.
 
-The ZIP contains the app, source and a small Python runtime for the interface. Bring your own ComfyUI, AI dependencies and checkpoints. No API key is needed. Use the **中文** button to change languages.
+## Image models in v0.2.0
 
-## What you can do
+| Family | What to supply | Verification |
+| --- | --- | --- |
+| SD 1.5 | Complete checkpoint with text encoder and VAE | Local GPU render |
+| SDXL, including compatible Illustrious, NoobAI and Pony checkpoints | Complete SDXL base checkpoint with both text encoders and VAE | Offline tests |
+| FLUX.1 Dev / Schnell, FLUX.2 Dev / Klein 4B / 9B | Diffusion model, matching encoder(s) and VAE | Offline tests |
+| Qwen-Image / Qwen-Image 2.1 Turbo | Matching diffusion model, VL encoder and VAE for each generation | Offline tests and real 2.1 Turbo file headers |
+| Z-Image-Turbo | Diffusion model, Qwen3 4B and a compatible 16-channel VAE | Offline tests |
 
-- Check GPU memory and get a low-memory recommendation. Low VRAM mode runs VAE decoding on the CPU. The worker exits after 90 seconds of inactivity. The local service allows a 10-minute idle period for sleeping browser tabs.
-- Choose from six style presets and seven aspect ratios. Set a seed, steps, guidance and a negative prompt. Each batch processes up to four images one at a time.
-- Save favorites, reuse settings, cancel a render or continue a prompt. **Continue prompt** adds text to the previous description and generates a new image. It cannot preserve exact pixels or faces.
-- Use English directly. Chinese examples and a small keyword dictionary work out of the box. For free-form Chinese, [enable the optional local translator](docs/guide.md#translation).
+New workflows follow the built-in interfaces in ComfyUI 0.46.0. An offline test checks selection, parameters and node calls. It cannot establish hardware requirements or image quality. See [file layouts and presets](docs/guide.md#models) and [test scope](docs/guide.md#tested). Please [report results](https://github.com/KILLERCAT152/pictlark/issues) with private paths removed.
 
-## Compatibility and privacy
+## Prompts, images and privacy
 
-Version 0.1.0 supports complete SD 1.5-style checkpoints. Tested with DreamShaper 8 and Anything V5. SDXL, FLUX, standalone LoRAs, video and image editing are outside this release. See [verified setup, performance and limitations](docs/guide.md#tested).
-
-Generation uses local files. The service listens on `127.0.0.1`. PictLark includes no analytics, hosted image API or automatic model downloads. Use a trusted PC and a trusted ComfyUI environment. Local programs can access the service. Avoid forwarding its port. Paths, history, prompts and images belong in your private data folder.
+- Chinese goes directly to Qwen-Image and Z-Image. SD and FLUX can use the built-in dictionary or [optional offline translation](docs/guide.md#translation). Online setup requires confirmation and uses a separate virtual environment.
+- **Quality negative prompt** is on by default for SD 1.5 and SDXL. Your own negative prompt takes priority. **Embed settings in PNG** is off by default. Enabling it shares the model name, prompt and settings in a UTF-8 iTXt chunk.
+- Choose from seven ratios and six styles. Generate up to four images sequentially. Save favorites, reuse parameters or continue a description. Continuation generates a fresh picture. Removing a library entry leaves the original PNG on disk.
+- Generation runs locally. The service listens on `127.0.0.1`. Keep your computer and ComfyUI installation trusted, avoid forwarding the port, and keep your runtime and output folders private. There is no telemetry or automatic generation-model download.
 
 ## License
 
 PictLark uses [GPL-3.0-only](LICENSE). The Windows launcher statically links Microsoft's WebView2 loader under the [Microsoft WebView2 SDK Linking Exception](EXCEPTION), an additional permission under GPLv3 section 7 for the marked desktop sources. The Windows ZIP includes the corresponding PictLark source, build files and third-party notices.
 
-[Build from source](docs/build.md) · [Changes](CHANGELOG.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Build from source](docs/build.md) · [Changes](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -1,37 +1,42 @@
 # PictLark · 本地 AI 生图工作台
 
-[English](README.md) · [安装与排错](docs/guide.zh-CN.md) · [参与项目](CONTRIBUTING.md)
+[![Windows + Ubuntu CI](https://github.com/KILLERCAT152/pictlark/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KILLERCAT152/pictlark/actions/workflows/ci.yml)
+[下载发行版](https://github.com/KILLERCAT152/pictlark/releases) · [反馈问题](https://github.com/KILLERCAT152/pictlark/issues) · [English](README.md) · [安装与排错](docs/guide.zh-CN.md)
 
-输入一句话，用电脑上已有的 SD 1.5 模型生成图片。桌面版和本地网页版共用同一个作品库和绘图任务。界面可在简体中文与英文之间切换。
+用电脑上已有的 ComfyUI，把一句话变成一张图片。选好模型、描述画面、选择比例，工作台会自动匹配分辨率、步数和引导强度。Windows 桌面版和本地网页版共用作品库与绘图队列，支持中英文切换。
 
-![PictLark 中文界面，展示日出云海示例和右侧生成参数](docs/studio-zh.png)
+![PictLark 中文界面，展示日出云海示例与模型参数](docs/studio-zh.png)
 
 ## 生成第一张图
 
-**需要提前准备**一套可以正常生图的 [ComfyUI](https://github.com/Comfy-Org/ComfyUI)、它使用的 Python 解释器（Windows 需要 3.12 或更高版本），以及完整的 SD 1.5 文生图模型（`.safetensors` 文件）。当前实测环境为 Windows x64 与 NVIDIA 显卡。可以先关掉 ComfyUI 窗口，工作台会单独调用它的内置节点。
+1. 准备一套能正常出图的 [ComfyUI](https://github.com/Comfy-Org/ComfyUI)、它使用的 Python 3.12 或更高版本，以及可信的 `.safetensors` 权重。可以关掉 ComfyUI 窗口，工作台会单独调用内置节点。
+2. 将 **PictLark-0.2.0-Windows-x64.zip** 完整解压到可写目录。双击 **PictLark.exe** 或 **PictLark Web.cmd**。源码用户可在仓库目录用 Python 3.12 或更高版本运行 `python -B main.py`。
+3. 在**本机设置 → 运行环境**选择 ComfyUI 目录和它的 Python。在**图片模型**添加单文件目录，或选择存放分离组件的根目录。点击**重新扫描**。只有一套匹配组件会自动组合，有多套时请用**添加组合**手动选。回到**运行环境**测试后保存。
+4. 选好模型，尝试输入“一只橘猫坐在窗边看雨，温暖的灯光”。显存有限时，建议先选 SD 1.5、正方形、1 张，开启**低显存模式**。按 **Ctrl+Enter** 生成，到**作品库**或**打开作品目录**查看 PNG。
 
-1. 将 `PictLark-0.1.0-Windows-x64.zip` **完整解压**到有写入权限的文件夹。双击 **PictLark.exe** 打开桌面版，或双击 **PictLark Web.cmd** 打开网页版。下载源码的用户可在源码目录用 Python 3.12 或更高版本运行 `python -B main.py`。
-2. 点击左下角的**本机设置**，核对 ComfyUI 目录、Python 解释器和模型目录，保留默认原图保存位置。先点**测试环境**查看 Python、PyTorch、CUDA 和模型扫描结果，再点**保存设置**。[查看路径示例](docs/guide.zh-CN.md#paths)。
-3. 点击**雨窗橘猫**，或输入“一只橘猫坐在窗边看雨，温暖的灯光”。第一次建议选择正方形、1 张，开启**低显存模式**。点击**生成图片**或按 **Ctrl+Enter**。
-4. 在**作品库**查看图片，或点击**打开作品目录**找到 PNG 原图。移除作品库记录会保留磁盘原图。
+便携包内含界面运行环境和源码。ComfyUI、绘图依赖、图片模型与可选翻译组件需单独准备。无需 API 密钥。
 
-便携包内含工作台、源码和运行界面所需的 Python。ComfyUI、绘图依赖和模型由用户自行准备。无需 API 密钥。点右上方的 **EN** 可切换为英文。
+## v0.2.0 图片模型
 
-## 能做什么
+| 模型家族 | 需要准备 | 验证范围 |
+| --- | --- | --- |
+| SD 1.5 | 内含文本编码器和 VAE 的完整模型 | 本机显卡实际出图 |
+| SDXL，含兼容的 Illustrious、NoobAI、Pony | 内含双文本编码器和 VAE 的完整 SDXL 基础模型 | 离线测试 |
+| FLUX.1 Dev / Schnell、FLUX.2 Dev / Klein 4B / 9B | 主模型、对应的一个或两个文本编码器和 VAE | 离线测试 |
+| Qwen-Image、Qwen-Image 2.1 Turbo | 每代各自匹配的主模型、视觉语言编码器和 VAE | 离线测试，另核验了 2.1 Turbo 真实文件头 |
+| Z-Image-Turbo | 主模型、Qwen3 4B 和兼容的 16 通道 VAE | 离线测试 |
 
-- 根据显存和可用内存推荐低显存模式，开启后由 CPU 解码图像。绘图进程空闲 90 秒后自动退出。本机服务留出 10 分钟空闲时间，方便切换浏览器标签页。
-- 提供六种风格、七种比例。展开高级设置可调整种子、步数、提示词引导强度和反向提示词。每次最多生成四张，逐张执行。
-- 支持收藏、复用参数、取消任务和继续描述。**继续描述**会把新要求补进上一条描述后重新生成，无法精确保留原图像素或人物长相。
-- 英文提示词可直接使用。公开包自带中文示例与简易词典。需要自由输入中文长句时，可[启用可选的离线翻译](docs/guide.zh-CN.md#translation)。
+新增工作流依据 ComfyUI 0.46.0 内置接口适配。离线测试覆盖组件匹配、参数和节点调用，尚不能证明真实出图质量或硬件需求。详见[文件搭配与参数](docs/guide.zh-CN.md#models)和[验证范围](docs/guide.zh-CN.md#tested)。欢迎[反馈实测结果](https://github.com/KILLERCAT152/pictlark/issues)，提交前请隐藏个人路径。
 
-## 支持范围与隐私
+## 提示词、作品与隐私
 
-0.1.0 版支持完整的 SD 1.5 类模型，已实测 DreamShaper 8 和 Anything V5。暂不支持 SDXL、FLUX、单独的 LoRA、视频和原图编辑。[查看测试配置、耗时和局限](docs/guide.zh-CN.md#tested)。
-
-绘图使用本地文件，服务只监听 `127.0.0.1`。工作台没有用户追踪、云端生图接口或自动模型下载。请使用可信的电脑和 ComfyUI 环境。本机其他程序可能访问这项服务，请勿转发端口。请妥善保管含有路径、提示词、历史和原图的个人数据目录。
+- Qwen-Image 和 Z-Image 直接接收中文。SD 和 FLUX 可使用内置词典或[可选离线翻译](docs/guide.zh-CN.md#translation)。联网配置需要主动确认，依赖安装在独立环境。
+- **画质优化负面词**默认开启，仅在使用 SD 1.5 或 SDXL 且未填写反向提示词时生效。**写入 PNG 参数元数据**默认关闭。开启后，图片会通过 UTF-8 iTXt 保存模型名、提示词和参数，分享图片的人也能读取。
+- 选择七种比例和六种风格，每批最多逐张生成四张。支持收藏、复用参数和继续描述。继续描述会重新生成图片。移除作品库记录会保留磁盘原图。
+- 生图只使用本地文件，服务监听 `127.0.0.1`。请使用可信的电脑和 ComfyUI 环境，避免转发端口，妥善保管运行数据与作品目录。应用不收集遥测数据，不会自动下载生图模型。
 
 ## 许可证
 
 PictLark 采用 [GPL-3.0-only](LICENSE)。Windows 启动器静态链接微软 WebView2 加载器。已标注的桌面源码按 GPL 第 3 版第 7 条附加 [Microsoft WebView2 SDK Linking Exception 链接例外](EXCEPTION)。Windows 压缩包内含对应的 PictLark 源码、构建文件及第三方声明。
 
-[源码构建](docs/build.md) · [更新记录](CHANGELOG.md) · [安全反馈](SECURITY.md) · [行为准则](CODE_OF_CONDUCT.md) · [第三方说明](THIRD_PARTY_NOTICES.md)
+[源码构建](docs/build.md) · [更新记录](CHANGELOG.md) · [参与项目](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [行为准则](CODE_OF_CONDUCT.md) · [第三方说明](THIRD_PARTY_NOTICES.md)

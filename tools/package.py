@@ -1,8 +1,8 @@
 """Build source and portable archives from a reviewed list. Never walk the data root."""
 import hashlib
 from pathlib import Path
+import secrets
 import sys
-import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -21,8 +21,11 @@ MANIFEST = {
     "docs": ["build.md", "guide.md", "guide.zh-CN.md", "studio-en.png", "studio-zh.png",
              "licenses/WebView2.txt", "licenses/WebView2-NOTICE.txt"],
     "pictlark": ["__init__.py", "catalog.py", "engine.py", "engine_worker.py", "httpd.py",
-                 "i18n.py", "probe.py", "prompts.py", "studio.py", "translate.py"],
-    "tests": ["test_engine.py", "test_studio.py", "test_prompts.py", "test_catalog.py"],
+                 "i18n.py", "model_headers.py", "png_metadata.py", "probe.py", "profiles.py",
+                 "prompts.py", "studio.py", "translate.py", "translation_setup.py", "workflows.py"],
+    "tests": ["model_fixtures.py", "test_catalog.py", "test_combinations.py", "test_engine.py",
+              "test_png_metadata.py", "test_profiles.py", "test_prompts.py", "test_release.py", "test_studio.py",
+              "test_translation_setup.py", "test_workflows.py"],
     "tools": ["setup_chinese.py", "package.py"],
     "web": ["app.js", "favicon.svg", "index.html", "style.css"],
     "web/examples": ["cat.png", "catalog.json", "fox.png", "landscape.png"],
@@ -31,13 +34,15 @@ WELCOME = """PictLark | Local Image Studio
 
 Extract the entire folder to a writable location. Open PictLark.exe or PictLark Web.cmd.
 Choose Local settings and point to your existing ComfyUI folder, its Python 3.12+
-and a complete SD 1.5 .safetensors checkpoint folder. AI dependencies and models
-are installed separately. Start with 1 image at 512 x 512 and low VRAM mode.
+and your SD 1.5 / SDXL checkpoint folder or a split model root (FLUX, Qwen-Image,
+Z-Image-Turbo). Supply your own AI dependencies and weights. For low VRAM,
+start with one 512 x 512 SD 1.5 image. Review the compatibility notes first.
 English instructions in 01-Source/README.md. The top bar switches languages.
 
 请完整解压到可写目录。双击 PictLark.exe 打开桌面版，或用 PictLark Web.cmd 打开网页版。
 点左下角的本机设置，选择已有的 ComfyUI、对应的 Python 3.12 或更高版本及模型目录。
-请自行准备绘图环境与完整 SD 1.5 模型。第一次建议用低显存模式生成一张 512 x 512 图片。
+请自备 SD 1.5、SDXL 完整模型或 FLUX、Qwen-Image、Z-Image-Turbo 分离组件。
+请先查看兼容性说明。低显存电脑建议用 SD 1.5 从一张 512 x 512 的图片开始。
 中文说明在 01-Source/README.zh-CN.md。点击顶部的“中文”或“EN”即可切换语言。
 
 Keep 02-Runtime and 03-Output private. 请勿上传运行数据和个人作品。
@@ -81,9 +86,14 @@ def package():
     out = ROOT / "04-Releases"
     out.mkdir(exist_ok=True)
     source_name = f"pictlark-{VERSION}"
-    with tempfile.TemporaryDirectory(dir=out) as work:
-        clean = Path(work) / (source_name + ".zip")
-        portable = Path(work) / f"PictLark-{VERSION}-Windows-x64.zip"
+    # A private Windows temporary directory can give moved ZIPs owner-only ACLs.
+    # Stage beside the published files so each inherits the release folder's ACL.
+    work = out / (".build-" + secrets.token_hex(12))
+    work.mkdir()
+    clean = work / (source_name + ".zip")
+    portable = work / f"PictLark-{VERSION}-Windows-x64.zip"
+    checksums = work / "SHA256SUMS.txt"
+    try:
         with ZipFile(clean, "w", ZIP_DEFLATED, compresslevel=6) as src, \
                 ZipFile(portable, "w", ZIP_DEFLATED, compresslevel=6) as app:
             for file, name in source_files():
@@ -97,7 +107,6 @@ def package():
                 app.write(file, f"PictLark/{name}")
             for file, name in runtime_files():
                 app.write(file, f"PictLark/02-Runtime/python/{name}")
-        checksums = Path(work) / "SHA256SUMS.txt"
         lines = []
         for path in [portable, clean]:
             with ZipFile(path) as z:
@@ -111,6 +120,10 @@ def package():
         checksums.write_text("".join(lines), encoding="ascii", newline="\n")
         for path in [clean, portable, checksums]:
             path.replace(out / path.name)
+    finally:
+        for path in [clean, portable, checksums]:
+            path.unlink(missing_ok=True)
+        work.rmdir()
 
 
 if __name__ == "__main__":

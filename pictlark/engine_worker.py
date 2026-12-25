@@ -1,6 +1,7 @@
 """Private ComfyUI worker. Run only in the configured ComfyUI Python environment."""
 
 import base64
+import gc
 import io
 import json
 import os
@@ -18,6 +19,26 @@ def _offline(event, args):
         host = address[0] if isinstance(address, tuple) else address
         if host not in ("localhost", "::1", "127.0.0.1", None):
             raise PermissionError("PictLark runs offline")
+
+
+def _private_writes(root):
+    """Limit Python-side cache writes to the private worker directory."""
+    def guard(event, args):
+        if event == "open":
+            if not args[2] & (os.O_CREAT | os.O_WRONLY | os.O_RDWR | os.O_TRUNC | os.O_APPEND):
+                return
+            paths = args[:1]
+        elif event in {"os.remove", "os.rmdir", "os.mkdir", "os.chmod", "os.utime", "os.truncate"}:
+            paths = args[:1]
+        elif event in {"os.rename", "os.link", "os.symlink"}:
+            paths = args[:2]
+        else:
+            return
+        for name in paths:
+            if isinstance(name, (str, bytes)) and os.fsdecode(name) != os.devnull:
+                if not Path(os.fsdecode(name)).resolve().is_relative_to(root):
+                    raise PermissionError("Worker writes must stay in its private directory")
+    return guard
 
 
 def _receive(jobs):
@@ -60,6 +81,11 @@ def _run():
     jobs = queue.Queue()
     threading.Thread(target=_receive, args=(jobs,), daemon=True).start()
     sys.addaudithook(_offline)
+    sys.addaudithook(_private_writes(Path.cwd().resolve()))
+    # -I omits the script directory; import our isolated adapter before ComfyUI.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from pictlark import workflows
+    sys.path.pop(0)
     sys.path.insert(0, sys.argv[1])
     low_vram = sys.argv[2] == "low"
     sys.argv = [sys.argv[0]]
@@ -81,42 +107,40 @@ def _run():
         import comfy.utils
         from PIL import Image
 
-        loaded = None
+        workflow = None
         with torch.inference_mode():
             while True:
                 job = jobs.get()
-                path = job["checkpoint"]
-                if loaded != path:
+                if workflow is None or workflow.key != workflows.model_key(job):
                     progress(8, "正在加载本地模型")
-                    if loaded:
-                        del model, clip, vae
+                    if workflow is not None:
+                        del workflow
                         comfy.model_management.unload_all_models()
-                    model, clip, vae = comfy.sd.load_checkpoint_guess_config(
-                        path, output_vae=True, output_clip=True, embedding_directory=[]
-                    )[:3]
-                    loaded = path
+                        gc.collect()
+                    workflow = workflows.Workflow(job, nodes, comfy.sd, comfy.utils)
 
                 progress(14, "正在理解提示词")
-                encode = nodes.CLIPTextEncode().encode
-                positive = encode(clip, job["prompt"])[0]
-                negative = encode(clip, job["negative"])[0]
-                latent = nodes.EmptyLatentImage().generate(job["width"], job["height"])[0]
                 comfy.utils.set_progress_bar_global_hook(step)
-                samples = nodes.common_ksampler(
-                    model, job["seed"], job["steps"], job["cfg"],
-                    "dpmpp_2m", "karras", positive, negative, latent,
-                )[0]
-                comfy.utils.set_progress_bar_global_hook(None)
+                try:
+                    samples = workflow.sample(job)
+                finally:
+                    comfy.utils.set_progress_bar_global_hook(None)
                 progress(94, "正在解码图像")
-                image = nodes.VAEDecode().decode(vae, samples)[0][0]
+                image = nodes.VAEDecode().decode(workflow.vae, samples)[0][0]
                 rgb = (image.float().cpu().clamp(0, 1) * 255).round().byte().numpy()
-                del samples, latent, image, positive, negative
+                del samples, image
                 with io.BytesIO() as png:
                     Image.fromarray(rgb).save(png, format="PNG", compress_level=4)
                     send(png=base64.b64encode(png.getvalue()).decode("ascii"))
+                del rgb
     except Exception as exc:
         traceback.print_exc()
-        send(error=f"{type(exc).__name__}: {exc}")
+        if isinstance(exc, workflows.MissingNodes):
+            send(error="missing_nodes")
+        elif isinstance(exc, MemoryError) or "out of memory" in str(exc).lower():
+            send(error="out of memory")
+        else:
+            send(error="generation_failed")
         os._exit(1)
 
 

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 import shutil
-import struct
+from . import model_headers
 import subprocess
 import threading
 import time
@@ -32,68 +32,73 @@ def local(value):
 
 
 def incompatibility(path):
-    """Return a stable, path-free reason from the header alone."""
-    try:
-        size = path.stat().st_size
-        with path.open("rb") as f:
-            length, = struct.unpack("<Q", f.read(8))
-            if not 8 <= length <= min(size - 8, 16 * 1024**2):
-                return "invalid_file"
-            h = json.loads(f.read(length))
-        if max(v["data_offsets"][1] for k,v in h.items() if k != "__metadata__") != size-length-8:
-            return "invalid_file"
-        unet = h.get("model.diffusion_model.input_blocks.0.0.weight")
-        clip = h.get("cond_stage_model.transformer.text_model.embeddings.token_embedding.weight")
-        if (not unet or not clip or unet["shape"][1] != 4 or clip["shape"][-1] != 768 or
-                not any(k.endswith("attn2.to_k.weight") and v["shape"][-1] == 768 for k,v in h.items())):
-            return "not_sd15"
-        if "first_stage_model.encoder.conv_in.weight" not in h:
-            return "missing_vae"
-        return None
-    except OSError:
-        return "unreadable"
-    except (KeyError, ValueError, IndexError, TypeError, AttributeError, struct.error, RecursionError):
-        return "invalid_file"
+    return model_headers.inspect(path)[1]
 
 
 def compatible(path):
     return incompatibility(path) is None
 
 
-def scan(roots):
-    models = {}
+def _key(path):
+    return hashlib.sha256(os.path.normcase(str(path)).encode()).hexdigest()[:20]
+
+
+def _entries(roots, category, skipped):
     visited = set()
-    skipped = Counter()
-    for root in roots:
+    for number, root in enumerate(roots, 1):
         if not root.is_dir():
             continue
         root = root.resolve()
         for file in root.rglob("*.safetensors", case_sensitive=False):
             try:
                 path = file.resolve()
-                if not path.is_relative_to(root) or path in visited or path.is_dir():
+                if (not path.is_relative_to(root) or path in visited or not path.is_file()
+                        or path.suffix.lower() != ".safetensors"):
                     continue
                 visited.add(path)
-                reason = incompatibility(path)
+                labels, reason = model_headers.inspect(path, category)
                 if reason:
                     skipped[reason] += 1
                     continue
-                key = hashlib.sha256(os.path.normcase(str(path)).encode()).hexdigest()[:20]
-                name = {"dreamshaper_8_pruned":"DreamShaper 8",
-                        "anything-v5-prtre":"Anything V5"}.get(path.stem.lower(), path.stem)
-                kind = "anime" if re.search("anything|anime|waifu|toonyou", name, re.I) else "general"
-                models[key] = dict(id=key, name=name, path=str(path), kind=kind,
-                                   size_mb=round(path.stat().st_size / (1024**2)))
+                size = round(path.stat().st_size / (1024**2))
+                entry = dict(id=_key(path), name=path.stem, path=str(path), size_mb=size)
+                # A local-only disambiguator. Never include a full path in a model name or PNG.
+                relative = path.parent.relative_to(root)
+                entry["source"] = f"#{number} · {(Path(root.name) / relative).as_posix()}"
+                if category == "checkpoints":
+                    entry["name"] = {"dreamshaper_8_pruned": "DreamShaper 8",
+                                     "anything-v5-prtre": "Anything V5"}.get(path.stem.lower(), path.stem)
+                    anime = re.search("anything|anime|waifu|toonyou|pony|illustrious|noobai", path.stem, re.I)
+                    entry.update(architecture=labels[0], kind="anime" if anime else "general")
+                else:
+                    entry["roles" if category == "encoders" else "architectures"] = labels
+                yield entry
             except (OSError, RuntimeError):
                 skipped["unreadable"] += 1
-    items = sorted(models.values(), key=lambda x: (x["kind"] != "general", x["name"].lower(), x["path"]))
-    seen = {}
-    for m in items:
-        name = m["name"]
-        seen[name] = seen.get(name, 0) + 1
-        if seen[name] > 1:
-            m["name"] += f" · {seen[name]}"
-    return items, {"total": sum(skipped.values()), "reasons": dict(skipped)}
+
+
+def _unique(items):
+    duplicate = Counter(item["name"].casefold() for item in items)
+    seen = set()
+    for item in items:
+        name = item["name"]
+        if duplicate[name.casefold()] < 2 and not item.get("duplicate"):
+            item.pop("source", None)
+        elif "source" in item:
+            item["duplicate"] = True
+        i = 1
+        while item["name"].casefold() in seen:
+            i += 1
+            item["name"] = f"{name} · {i}"
+        seen.add(item["name"].casefold())
+    return items
+
+
+def scan(roots):
+    skipped = Counter()
+    items = sorted(_entries(roots, "checkpoints", skipped), key=lambda x: (
+        x["architecture"] != "sd15", x["kind"] != "general", x["name"].casefold(), x["path"]))
+    return _unique(items), {"total": sum(skipped.values()), "reasons": dict(skipped)}
 
 
 def discover(roots):
@@ -134,16 +139,157 @@ def initial(root):
                 output_dir=str(root / "03-Output"), default_model="")
 
 
-def model_folders(data, comfy):
-    extras = data.get("checkpoint_dirs", [])
-    if not isinstance(extras, list) or len(extras) > 12:
+def folders(data, key):
+    values = data.get(key, [])
+    if not isinstance(values, list) or len(values) > 12:
         raise ValueError("最多支持 12 个模型目录。")
-    folders = list(dict.fromkeys(p for f in extras if (p := local(f))))
-    if not folders and comfy:
-        folders = [comfy / "models" / "checkpoints"]
-    if any(p.parent == p for p in folders):
+    paths = list(dict.fromkeys(p for f in values if (p := local(f))))
+    if any(p.parent == p for p in paths):
         raise ValueError("请选择具体的模型目录，不能选择整个磁盘。")
-    return folders
+    return paths
+
+
+def model_folders(data, comfy):
+    paths = folders(data, "checkpoint_dirs")
+    if not paths and comfy and (comfy / "models/checkpoints").is_dir():
+        paths = [comfy / "models/checkpoints"]
+    return paths
+
+
+def roots_for(data):
+    comfy = local(data.get("comfy_dir", ""))
+    single = model_folders(data, comfy)
+    bases = folders(data, "model_dirs")
+    if comfy:
+        bases.append(comfy / "models")
+        # A common shared store next to the ComfyUI installation.
+        shared = comfy.parent / "comfy-models"
+        if comfy_ok(comfy) and shared.is_dir():
+            bases.append(shared)
+    bases.extend(p.parent for p in single if p.name.lower() == "checkpoints" and p.parent.parent != p.parent)
+    roots = {"checkpoints": list(single)}
+    for kind, names in (("checkpoints", ("checkpoints",)), ("main", ("diffusion_models", "unet")),
+                        ("encoders", ("text_encoders", "clip")), ("vae", ("vae",))):
+        paths = roots.get(kind, []) + [p / n for p in bases for n in names if (p / n).is_dir()]
+        roots[kind] = list(dict.fromkeys(paths))
+    return roots
+
+
+def protected_output(output, data):
+    """Resolve current targets again on use, including a redirected output folder."""
+    protected = [d for group in roots_for(data).values() for d in group]
+    protected.extend(folders(data, "model_dirs"))
+    if comfy := local(data.get("comfy_dir", "")):
+        protected.extend((comfy, comfy.parent / "comfy-models"))
+    if python := interpreter(data.get("python_exe", "")):
+        protected.append(python.parent)
+    path = output.resolve()
+    return any(path.is_relative_to(p.resolve()) for p in protected)
+
+
+def combinations(data):
+    from .profiles import PROFILES
+    combos = data.get("combinations", [])
+    error = "模型组合格式不正确，请重新选择组件。"
+    if not isinstance(combos, list) or len(combos) > 64:
+        raise ValueError(error)
+    normalized = []
+    for item in combos:
+        if not isinstance(item, dict):
+            raise ValueError(error)
+        arch = item.get("architecture")
+        encoders = item.get("encoders")
+        name = item.get("name", "")
+        if (not isinstance(arch, str) or arch not in PROFILES or not PROFILES[arch]["roles"]
+                or not isinstance(encoders, list) or len(encoders) != len(PROFILES[arch]["roles"])
+                or not isinstance(name, str) or len(name) > 80 or re.search(r'[/\\:\x00-\x1f]', name)):
+            raise ValueError(error)
+        ids = [item.get("main"), *encoders, item.get("vae")]
+        if not all(isinstance(k, str) and re.fullmatch("[0-9a-f]{20}", k) for k in ids):
+            raise ValueError(error)
+        normalized.append(dict(name=name.strip(), architecture=arch, main=ids[0], encoders=encoders, vae=ids[-1]))
+    return normalized
+
+
+def _assemble(main, encoders, vae, name=""):
+    arch = main["architectures"][0]
+    parts = [main, *encoders, vae]
+    key = hashlib.sha256("|".join([arch] + [e["id"] for e in parts]).encode()).hexdigest()[:20]
+    entry = dict(id=key, name=name or main["name"], path=main["path"], architecture=arch, kind="general",
+                 encoders=[e["path"] for e in encoders], vae=vae["path"], size_mb=sum(e["size_mb"] for e in parts))
+    if main.get("source"):
+        entry.update(source=main["source"], duplicate=True)
+    return entry
+
+
+def inventory(data):
+    """Resolve only scanned, type-compatible IDs. Never take component paths from a client."""
+    from .profiles import PROFILES
+    roots = roots_for(data)
+    models, skipped = scan(roots.pop("checkpoints"))
+    reasons = Counter(skipped["reasons"])
+    groups = {k: _unique(sorted(_entries(dirs, k, reasons), key=lambda x: (x["name"].casefold(), x["path"])))
+              for k, dirs in roots.items()}
+    index = {k: {e["id"]: e for e in entries} for k, entries in groups.items()}
+    mapped, invalid, missing = {}, [], []
+    manual = set()
+    for i, combo in enumerate(combinations(data)):
+        arch = combo["architecture"]
+        main = index["main"].get(combo["main"])
+        vae = index["vae"].get(combo["vae"])
+        enc = [index["encoders"].get(e) for e in combo["encoders"]]
+        roles = PROFILES[arch]["roles"]
+        if (not main or arch not in main["architectures"] or not vae or arch not in vae["architectures"]
+                or any(not e or role not in e["roles"] for role, e in zip(roles, enc, strict=True))):
+            invalid.append(i)
+            continue
+        model = _assemble(main, enc, vae, combo["name"])
+        if model["id"] in mapped:
+            invalid.append(i)
+            continue
+        manual.add(main["id"])
+        mapped[model["id"]] = model
+    for main in groups["main"]:
+        if main["id"] in manual:
+            continue
+        arch = main["architectures"][0]
+        options = {role: [e for e in groups["encoders"] if role in e["roles"]]
+                   for role in PROFILES[arch]["roles"]}
+        options["VAE"] = [v for v in groups["vae"] if arch in v["architectures"]]
+        parts = [role for role, files in options.items() if len(files) != 1]
+        # The same tensor shapes can be used by base weights and a Turbo distillation.
+        if arch.endswith("_turbo") and "turbo" not in main["name"].casefold():
+            parts.append("Turbo")
+        if parts:
+            missing.append(dict(name=main["name"], architecture=arch, parts=parts))
+            continue
+        vae = options.pop("VAE")[0]
+        model = _assemble(main, [e[0] for e in options.values()], vae)
+        mapped[model["id"]] = model
+    models.extend(mapped.values())
+    return dict(models=_unique(models), components=groups, missing=missing, invalid=invalid,
+                skipped={"total": sum(reasons.values()), "reasons": dict(reasons)})
+
+
+def verify(model, roots):
+    """Recheck all files, including the header and symlink target, immediately before a job."""
+    from .profiles import PROFILES
+    arch = model["architecture"]
+    roles = PROFILES[arch]["roles"]
+    files = [("main" if roles else "checkpoints", model["path"], arch)]
+    if roles:
+        files += [("encoders", p, r) for p, r in zip(model["encoders"], roles, strict=True)]
+        files.append(("vae", model["vae"], arch))
+    try:
+        for kind, file, label in files:
+            path = Path(file)
+            if (path.resolve(strict=True) != path or not path.is_file()
+                    or not any(path.is_relative_to(p.resolve()) for p in roots[kind])
+                    or label not in model_headers.inspect(path, kind)[0]):
+                return False
+        return True
+    except (OSError, RuntimeError):
+        return False
 
 
 def interpreter(value):
@@ -164,7 +310,9 @@ def configure(data, strict=True):
         raise ValueError("路径不正确。")
     comfy = local(data.get("comfy_dir", ""))
     python = interpreter(data.get("python_exe", ""))
-    folders = model_folders(data, comfy)
+    single = model_folders(data, comfy)
+    bases = folders(data, "model_dirs")
+    combos = combinations(data)
     output = local(data.get("output_dir", ""))
     if not output or output.parent == output or (output.exists() and not output.is_dir()):
         raise ValueError("请选择存放作品的文件夹。")
@@ -173,16 +321,19 @@ def configure(data, strict=True):
         issue = "请选择含 main.py 和 nodes.py 的 ComfyUI 文件夹。"
     elif not python or not python.is_file():
         issue = "请选择 ComfyUI 的 Python 解释器。"
-    elif not folders or any(not p.is_dir() for p in folders):
+    elif any(not p.is_dir() for p in bases + [p for p in single if p != comfy / "models/checkpoints"]):
         issue = "请检查模型目录，确保文件夹存在。"
-    elif any(output.resolve().is_relative_to(p.resolve()) for p in folders + [comfy, python.parent]):
+    elif protected_output(output, data):
         issue = "作品目录不能放在模型、ComfyUI 或 Python 目录内。"
-    models, skipped = scan(folders)
+    result = inventory(data)
+    models, skipped = result["models"], result["skipped"]
+    if result["invalid"]:
+        issue = issue or "模型组合已失效或重复，请在图片模型中重新选择组件。"
     default = data.get("default_model", "")
     if not isinstance(default, str) or len(default) > 60:
         raise ValueError("模型标识无效。")
     if not issue and not models:
-        issue = "未找到完整的 SD 1.5 文生图模型。"
+        issue = "未找到可用模型，请检查完整模型或添加图片模型组合。"
     if strict and issue:
         raise SettingsError(issue, skipped)
     if not default and models:
@@ -193,7 +344,8 @@ def configure(data, strict=True):
         else:
             issue = issue or "默认模型已找不到，请检查并重新选择。"
     return (dict(comfy_dir=str(comfy or ""), python_exe=str(python or ""),
-                 checkpoint_dirs=list(map(str, folders)), output_dir=str(output),
+                 checkpoint_dirs=list(map(str, single)), model_dirs=list(map(str, bases)),
+                 combinations=combos, output_dir=str(output),
                  default_model=default), models, issue, skipped)
 
 

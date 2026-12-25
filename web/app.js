@@ -15,20 +15,44 @@ const english = {
   '描述想要的画面':'Image prompt', '描述你想生成的画面，试试用中文输入…':'Describe the image you want to create…',
   '编辑生成参数':'Edit generation settings', '生成图片':'Generate', '取消生成':'Cancel',
   '生成参数':'Generation settings', '恢复默认参数':'Reset to defaults', '收起生成参数':'Close controls',
-  '本地模型':'Local model', '正在读取模型…':'Loading models…', '画面风格':'Style', '默认':'Default',
+  '本地模型':'Local model', '管理模型':'Manage models', '正在读取模型…':'Loading models…', '画面风格':'Style', '默认':'Default',
+  '可用内存或显存可能不足，生成时系统可能卡顿。':'Free RAM or VRAM may be too low. Generating could freeze your computer.',
   '画面比例':'Aspect ratio', '生成数量':'Image count', '低显存模式':'Low VRAM mode',
   '减少显存占用，速度可能变慢':'Uses less VRAM, may run slower', '高级设置':'Advanced',
   '随机种子':'Seed', '−1 为随机':'−1 for random', '随机':'Random', '采样步数':'Sampling steps',
   '提示词引导强度 (CFG)':'Guidance (CFG)', '反向提示词':'Negative prompt',
   '不希望出现的内容，例如模糊、文字':'What to avoid, e.g. blur, text',
+  '画质优化负面词':'Quality negative prompt',
+  '写入 PNG 参数元数据':'Embed settings in PNG',
+  '分享图片时，他人可读取提示词、模型名和生成参数':'Anyone with the image can read your prompt, model name and settings.',
   '本机硬件':'Hardware', '正在读取硬件信息…':'Reading hardware…', '显存占用':'VRAM usage',
+  '运行环境':'Environment', '图片模型':'Image models', '离线翻译':'Offline translation',
   '关闭设置':'Close settings', 'ComfyUI 目录':'ComfyUI folder', '包含 main.py 的文件夹':'Folder containing main.py',
-  '浏览':'Browse', 'Python 解释器':'Python interpreter', '用于运行 ComfyUI 的 python.exe':'python.exe used by ComfyUI',
-  '模型目录':'Model folders', '每行一个文件夹':'One folder per line', '添加':'Add',
+  '浏览':'Browse', 'ComfyUI 的 Python 解释器':'ComfyUI Python', '用于运行 ComfyUI 的 python.exe':'python.exe used by ComfyUI',
+  '配置图片模型':'Set up image models', '单文件模型目录':'Checkpoint folders', '每行一个文件夹':'One folder per line', '添加':'Add',
+  '分离式模型根目录':'Split model roots', '可选，每行一个文件夹':'Optional, one per line',
+  '例如 ComfyUI 的 models 目录':'For example, the models folder in ComfyUI',
+  '自动扫描 ComfyUI/models、与 ComfyUI 并列的 comfy-models 和与 checkpoints 并列的组件目录。可额外添加包含 diffusion_models 或 unet、text_encoders 或 clip、vae 的根目录。':'PictLark scans ComfyUI/models, comfy-models next to ComfyUI, and folders next to checkpoints. Extra roots can contain diffusion_models or unet, text_encoders or clip, and vae.',
+  '重新扫描':'Rescan', '自定义模型组合':'Custom combinations', '添加组合':'Add combination',
+  '组件匹配且唯一时会自动组合。多个组件可选时，请手动搭配。':'Unique matches are paired automatically. Choose components manually when several match.',
+  '模型架构':'Architecture', '主模型':'Diffusion model', '图像解码器 (VAE)':'Image decoder (VAE)',
+  '无法自动核实版本。我确认主模型是 Turbo 版本。':'Version unclear. I confirm this is a Turbo model.',
+  '组合名称':'Combination name', '可选':'Optional', '留空使用主模型名称':'Defaults to the diffusion model name',
+  '加入列表':'Add to list',
+  '保存设置后，模型即可在创作页切换。移除组合不会删除本地文件。':'Save settings to switch models in the studio. Removing a combination keeps all files on disk.',
+  '中文提示词翻译':'Chinese prompt translation',
+  '为 SD 和 FLUX 系列提供中译英。原生支持中文的模型直接使用原文。':'Translate Chinese prompts into English for SD and FLUX. Models with native Chinese support receive the original prompt.',
+  '系统 Python 3.12+':'System Python 3.12+', '留空自动查找系统 Python':'Leave blank to detect system Python',
+  '需要带 venv 和 pip 的完整版 Python。如未找到，请安装或选择现有解释器。翻译依赖将独立安装，不会修改 ComfyUI 环境。':'Requires a full Python install with venv and pip. Install Python or select an existing interpreter if detection fails. Translation uses a separate environment and leaves ComfyUI unchanged.',
+  '本地翻译模型':'Local translation model', '选择官方中译英 1.9 .argosmodel 文件':'Official Chinese-to-English 1.9 .argosmodel',
+  '已有模型和依赖时可离线配置。只有确认联网后，才会下载所需依赖和缺少的翻译模型（约 74.5 MB）。':'Use offline setup if you already have the model and dependencies. Only after confirmation will PictLark download dependencies and, if needed, the translation model (about 74.5 MB).',
+  '离线安装时，可将依赖的 .whl 文件放入 02-Runtime/translation/wheels。':'For offline installation, place dependency .whl files in 02-Runtime/translation/wheels.',
+  '仅用本地文件':'Use local files only', '一键配置…':'Set up…',
+  '翻译配置完成后立即生效。其他设置需要另行保存。':'Translation is available immediately after setup. Save other settings separately.',
+  '翻译配置进度':'Translation setup progress',
   '原图保存目录':'Output folder', '默认模型':'Default model',
   '测试环境':'Test environment',
   '当前为简易词典模式，部分中文细节未识别，可改用英文关键词或启用离线翻译':'The built-in dictionary missed some Chinese details. Try English keywords or enable offline translation.',
-  '更改模型目录后，先保存设置，再回来选择新模型。':'Save the new model folders first, then reopen settings to choose a model.',
   '取消':'Cancel', '保存设置':'Save settings', '图片预览':'Image preview', '关闭预览':'Close preview',
   '从历史中移除这张作品？':'Remove this image from history?',
   '作品库和最近创作会同步更新，电脑上的原图会保留。':'This removes the image from your library and recent creations. The original stays on disk.',
@@ -115,7 +139,10 @@ async function api(route, data) {
   }
   return body;
 }
-const sizes = {'1:1':[512,512], '4:3':[640,480], '3:4':[480,640], '3:2':[768,512], '2:3':[512,768], '16:9':[768,432], '9:16':[432,768]};
+// The order matches profiles.py. The fallback also describes the bundled 0.1 examples.
+const exampleSizes = {'1:1':[512,512], '4:3':[640,480], '3:4':[480,640], '3:2':[768,512], '2:3':[512,768], '16:9':[768,432], '9:16':[432,768]};
+const fallback = {label:'SD 1.5', sizes:Object.values(exampleSizes), steps:20, cfg:7, auto_negative:true};
+let sizes = exampleSizes, qualityPreference = true;
 const styles = {none:['默认','Default'], photo:['摄影','Photo'], anime:['动漫','Anime'], cinematic:['电影','Film'],
   illustration:['插画','Illustration'], oil:['油画','Oil'], '3d':['3D','3D']};
 let style = 'none', ratio = '1:1', count = 1;
@@ -123,6 +150,10 @@ let status = null, historyItems = [], current = null, library = false, favorites
 let parent = null, pendingRemoval = null, job = null, submitting = false;
 let missingModel = '';
 const isRunning = j => j && ['queued','running'].includes(j.status);
+const selectedModel = () => status?.models.find(m => m.id === $('model').value);
+const profile = (model = selectedModel()) => status?.profiles?.[model?.architecture] || fallback;
+const negativePrompt = () => $('negative').disabled ? '' : $('negative').value.trim();
+const sliders = ['steps','cfg','guidance'];
 
 function buildControls() {
   $('styles').replaceChildren();
@@ -132,6 +163,17 @@ function buildControls() {
     el.dataset.value = key;
     $('styles').append(el);
   }
+  $('counts').replaceChildren();
+  for (const n of [1,2,3,4]) {
+    const el = button(String(n), '', () => { count = n; sync(); }, 'option');
+    el.dataset.value = String(n);
+    $('counts').append(el);
+  }
+  buildRatios();
+}
+function buildRatios() {
+  const dimensions = profile().sizes;
+  sizes = Object.fromEntries(Object.keys(exampleSizes).map((label,i) => [label,dimensions[i]]));
   $('ratios').replaceChildren();
   for (const [key, size] of Object.entries(sizes)) {
     const el = button(key, '', () => { ratio = key; sync(); }, 'option');
@@ -139,12 +181,6 @@ function buildControls() {
     el.title = size.join(' × ');
     el.prepend(dom('span', 'aspect'));
     $('ratios').append(el);
-  }
-  $('counts').replaceChildren();
-  for (const n of [1,2,3,4]) {
-    const el = button(String(n), '', () => { count = n; sync(); }, 'option');
-    el.dataset.value = String(n);
-    $('counts').append(el);
   }
   sync();
 }
@@ -155,21 +191,63 @@ function sync() {
   pressed($('none'), style === 'none');
   text('resolution', sizes[ratio].join(' × '));
   text('summary-text', [ratio, t(count+' 张',count+(count === 1?' image':' images')), t(...styles[style])].join('  ·  '));
-  for (const field of ['steps','cfg']) $(field+'-value').value = $(field).value;
+  for (const field of sliders) $(field+'-value').value = $(field).value;
+}
+function qualityHint() {
+  const p = profile();
+  const manual = !!negativePrompt();
+  $('auto_negative').disabled = !p.auto_negative || manual;
+  $('auto_negative').checked = qualityPreference && !$('auto_negative').disabled;
+  text('negative-note',p.fixed_cfg
+    ? t('当前模型固定 CFG 为 1，不使用负面词。','This model fixes CFG at 1 and ignores negative prompts.')
+    : !p.auto_negative ? t('仅适用于 SD 1.5 和 SDXL。','Available for SD 1.5 and SDXL.')
+    : manual ? t('已使用手填内容，不会追加负面词。','Your own negative prompt takes priority.')
+    : t('反向提示词留空时，自动减少模糊、失真等问题。','When blank, add terms to reduce blur and distortion.'));
+}
+function modelInfo() {
+  const model = selectedModel(), p = profile(model);
+  show('model-info',!!model);
+  text('model-family',p.label);
+  text('model-language',p.native ? t('原生中文','Native Chinese') : status?.translation === 'local'
+    ? t('离线中译英','Offline translator') : t('内置词典','Built-in dictionary'));
+  show('model-warning',!!model?.risk);
+}
+function matchProfile(item = {}) {
+  const p = profile();
+  $('steps').value = item.steps ?? p.steps;
+  $('cfg').disabled = !!p.fixed_cfg;
+  $('cfg').value = p.fixed_cfg ? p.cfg : (item.cfg ?? p.cfg);
+  show('guidance-field',p.guidance != null);
+  $('guidance').value = item.guidance ?? p.guidance ?? 0;
+  $('negative').disabled = !!p.fixed_cfg;
+  modelInfo();
+  qualityHint();
+  buildRatios();
+  checkPrompt();
 }
 function parameters(item = {}) {
   style = Object.hasOwn(styles, item.style) ? item.style : 'none';
-  ratio = Object.keys(sizes).find(k => sizes[k][0] === item.width && sizes[k][1] === item.height) || '1:1';
   count = 1;
   $('seed').value = item.seed ?? -1;
-  $('steps').value = item.steps ?? 20;
-  $('cfg').value = item.cfg ?? 7;
-  $('negative').value = item.negative || '';
   $('low').checked = item.low_vram ?? status?.recommend_low ?? true;
+  // Reusing a public example or a history entry must never opt in to sharing metadata.
+  $('png_metadata').checked = false;
+  qualityPreference = item.auto_negative ?? true;
   const models = status?.models || [];
-  const match = item.model ? models.find(m => m.id === item.model) : models.find(m => m.kind === item.kind);
+  const active = selectedModel();
+  const match = item.model ? models.find(m => m.id === item.model)
+    : item.kind && active && active.architecture !== 'sd15' ? active
+    : models.find(m => m.kind === item.kind);
   if (status) fillModels($('model'),item.model || match?.id || defaultModel());
-  sync();
+  const p = profile();
+  const example = !item.model && !!item.kind;
+  const sourceSizes = example ? Object.values(exampleSizes) : p.sizes;
+  const index = sourceSizes.findIndex(([w,h]) => item.width === w && item.height === h);
+  ratio = Object.keys(exampleSizes)[index] || '1:1';
+  // Examples use SD 1.5 steps, CFG and negative prompts. Keep only the composition on other families.
+  const keepSettings = !example || selectedModel()?.architecture === 'sd15';
+  $('negative').value = keepSettings ? item.negative || '' : '';
+  matchProfile(keepSettings ? item : {});
   return !match && (item.model || item.kind);
 }
 function defaultModel() {
@@ -177,12 +255,16 @@ function defaultModel() {
 }
 click('none', () => { style = 'none'; sync(); });
 click('defaults', () => {
-  parameters(missingModel ? {model:missingModel} : {});
+  parameters({model:missingModel || $('model').value});
   if (missingModel) return missingWarning();
   toast(t('已恢复默认参数','Defaults restored'));
 });
 click('random', () => { $('seed').value = -1; });
-for (const id of ['steps','cfg']) $(id).addEventListener('input', sync);
+for (const id of sliders) $(id).addEventListener('input', sync);
+$('auto_negative').addEventListener('change',() => { qualityPreference = $('auto_negative').checked; });
+$('advanced').addEventListener('toggle',() => {
+  if ($('advanced').open) $('advanced').scrollIntoView({block:'nearest'});
+});
 
 const drawer = {sidebar: matchMedia('(max-width:1190px)'), options: matchMedia('(max-width:900px)')};
 const trigger = {sidebar:'nav-trigger', options:'options-trigger'};
@@ -226,6 +308,19 @@ for (const modal of all('dialog')) modal.addEventListener('click', event => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closeDrawers();
 });
+click('accept',() => $('permission').close('accept'));
+function confirmAction(title, note, action) {
+  const modal = $('permission');
+  if (modal.open) return Promise.resolve(false);
+  text('permission-title',title);
+  text('permission-note',note);
+  text('accept',action);
+  modal.returnValue = '';
+  return new Promise(resolve => {
+    modal.addEventListener('close',() => resolve(modal.returnValue === 'accept'),{once:true});
+    modal.showModal();
+  });
+}
 
 function imageURL(item) {
   const url = new URL(item.url, location.origin);
@@ -280,17 +375,17 @@ function checkPrompt() {
   const request = ++hintRequest;
   clearTimeout(hintTimer);
   show('dictionary-hint',false);
-  const prompt = $('prompt').value, negative = $('negative').value;
-  if (status?.translation !== 'dictionary' || !/[\u3400-\u9fff]/.test(prompt+negative)) return;
+  const prompt = $('prompt').value, negative = negativePrompt();
+  if (profile().native || status?.translation !== 'dictionary' || !/[\u3400-\u9fff]/.test(prompt+negative)) return;
   hintTimer = setTimeout(async () => {
     try {
-      const hint = await api('prompt-check',{prompt,negative,followup:!!parent});
+      const hint = await api('prompt-check',{prompt,negative,followup:!!parent,model:$('model').value});
       if (hintRequest === request) show('dictionary-hint',hint.dictionary_warning);
     } catch { /* The render response carries the same flag if the preview is unavailable. */ }
   },350);
 }
 $('prompt').addEventListener('input',checkPrompt);
-$('negative').addEventListener('input',checkPrompt);
+$('negative').addEventListener('input',() => { qualityHint(); checkPrompt(); });
 function lengthHint() {
   const n = $('prompt').value.length;
   text('char-count', n + ' / 1000');
@@ -398,8 +493,9 @@ function renderWorks() {
   }
 }
 function caption(item) {
-  const modelName = item.model_name || item.model || status?.models.find(m => m.kind === item.kind)?.name;
-  return [modelName, item.width+' × '+item.height, t(...(styles[item.style] || styles.none)),
+  const modelName = item.model_name || item.model || status?.models.find(m => m.kind === item.kind && m.architecture === 'sd15')?.name;
+  const family = status?.profiles?.[item.architecture || 'sd15']?.label;
+  return [modelName, family !== modelName && family, item.width+' × '+item.height, t(...(styles[item.style] || styles.none)),
     item.duration == null ? null : Number(item.duration).toFixed(1) + t(' 秒',' s')].filter(Boolean).join('  ·  ');
 }
 function render(scroll = false) {
@@ -425,7 +521,8 @@ function render(scroll = false) {
     turn.append(dom('p','utterance',item.prompt),result,actions(item));
     thread.append(turn);
   }
-  if (scroll) $('timeline').scrollTop = items.length === 1 ? 0 : $('timeline').scrollHeight;
+  // Keep the latest result and its actions visible even after a long first prompt.
+  if (scroll) $('timeline').scrollTop = $('timeline').scrollHeight;
 }
 let historyVersion = 0;
 async function loadHistory(scroll = false, follow = false) {
@@ -522,9 +619,11 @@ function view(item, sample = false) {
   $('full').alt = item.title || item.prompt;
   text('full-title',sample ? item.title : t('作品详情','Image details'));
   text('full-description',item.prompt);
-  const metadata = [caption(item), t('随机种子 ','Seed ')+item.seed+' · '+item.steps+t(' 步',' steps')+' · CFG '+item.cfg];
-  if (item.negative) metadata.push(t('反向提示词　','Negative prompt · ')+item.negative);
-  if (item.english && item.english !== item.prompt) metadata.push(t('英文提示词　','English prompt · ')+item.english);
+  const metadata = [caption(item), t('随机种子 ','Seed ')+item.seed+' · '+item.steps+t(' 步',' steps')+' · CFG '+item.cfg+
+    (item.guidance == null ? '' : ' · FluxGuidance '+item.guidance)];
+  if (item.negative || item.negative_en) metadata.push(t('反向提示词　','Negative prompt · ')+(item.negative || item.negative_en));
+  if (item.english && item.english !== item.prompt) metadata.push(t('模型提示词　','Model prompt · ')+item.english);
+  if (item.png_metadata) metadata.push(t('PNG 文件已包含提示词和生成参数。','The PNG includes your prompt and settings.'));
   if (item.dictionary_warning) metadata.push($('dictionary-hint').textContent);
   else if (item.translator === 'dictionary') metadata.push(t('已用内置词典提取关键词。','Used the built-in dictionary.'));
   if (item.created_at) metadata.push(new Date(item.created_at).toLocaleString(t('zh-CN','en')));
@@ -540,28 +639,24 @@ const gb = amount => (amount / 1024).toFixed(1) + ' GB';
 function missingWarning() {
   error(t('原模型不可用，请在「本地模型」中手动选择替代模型。','Original model unavailable. Choose a replacement under Local model.'));
 }
-function showModelPath() {
-  const path = status?.models.find(m => m.id === $('default_model').value)?.path;
-  $('default_model').title = path || '';
-  text('model-path',path || '');
-  show('model-path',!!path);
-}
-$('default_model').addEventListener('change',showModelPath);
+$('default_model').addEventListener('change',e => { e.target.title = e.target.selectedOptions[0]?.text || ''; });
 $('model').addEventListener('change',() => {
   if (!status?.models.some(m => m.id === $('model').value)) return;
   if (missingModel) error('');
   missingModel = '';
   $('model').title = $('model').selectedOptions[0]?.title || '';
   $('model').querySelector('option[value=""]')?.remove();
+  matchProfile();
 });
-function fillModels(select, selected, blank = false) {
-  const models = status.models;
+function fillModels(select, selected, blank = false, models = status.models) {
   const options = models.map(m => {
-    const opt = new Option(m.name, m.id);
-    opt.title = m.path || m.name;
+    const family = profile(m).label;
+    const label = m.name === family ? family : m.name+' · '+family;
+    const opt = new Option(m.source ? label+' · '+m.source : label, m.id);
+    opt.title = opt.text;
     return opt;
   });
-  if (blank && options.length) {
+  if (blank && (options.length || selected)) {
     options.unshift(new Option(t('自动选择','Automatic'),''));
     if (selected && !models.some(m => m.id === selected)) {
       options.unshift(new Option(t('原模型不可用，请重新选择','Missing model · Choose a replacement'),selected));
@@ -578,24 +673,30 @@ function fillModels(select, selected, blank = false) {
   if (!options.length) options.push(new Option(t('请在本机设置添加模型','Add a model in Settings'),''));
   select.replaceChildren(...options);
   select.value = !blank && missingModel ? '' : options.some(opt => opt.value === selected) ? selected : defaultModel();
-  select.disabled = !models.length;
+  select.disabled = !models.length && !(blank && selected);
   select.title = select.selectedOptions[0]?.title || '';
-  if (blank) showModelPath();
 }
 function updateStatus(data, reset = false) {
   const previous = status;
+  const before = selectedModel();
   status = data;
   const {gpu,ready,models} = data;
   if (!previous || reset) $('low').checked = data.recommend_low ?? true;
   if (previous && previous.revision !== data.revision && !isRunning(job) && !isRunning(data.job)) loadHistory();
-  if (reset || !previous || JSON.stringify(models) !== JSON.stringify(previous.models)) {
+  if (reset || !previous || models.length !== previous.models.length || models.some((m,i) =>
+    ['id','name','architecture'].some(key => m[key] !== previous.models[i][key]))) {
     const old = $('model').value;
-    const lost = old && !models.some(m => m.id === old);
-    fillModels($('model'),missingModel || (lost ? old : reset || !previous ? defaultModel() : old));
+    const changeDefault = reset && data.settings.default_model !== previous?.settings.default_model;
+    fillModels($('model'),changeDefault ? defaultModel() : missingModel || old || defaultModel());
+    if (!previous || old !== $('model').value || before?.architecture !== selectedModel()?.architecture) matchProfile();
     if (missingModel) missingWarning();
   }
+  modelInfo();
+  if (previous && previous.translation !== data.translation) checkPrompt();
+  showTranslation(data.translation_setup);
   $('connection').dataset.ready = String(ready);
-  text('status-label',ready ? t('本地就绪','Local · Ready') : t('需要配置','Setup required'));
+  text('status-label',setupRunning ? t('配置翻译','Translation setup')+' '+Math.round(data.translation_setup.progress)+'%'
+    : ready ? t('本地就绪','Local · Ready') : t('需要配置','Setup required'));
   $('connection').title = data.message || t('查看本机设置','View local settings');
   show('browser', data.desktop);
   text('gpu-title',gpu.name || t('未检测到显卡','No GPU detected'));
@@ -611,19 +712,21 @@ function updateStatus(data, reset = false) {
   const memory = data.ram_free_mb > 0 ? gb(data.ram_free_mb) : t('未知','Unknown');
   text('system-info', [data.message, $('gpu-title').textContent, $('gpu-meta').textContent,
     t('可用内存　','Free RAM · ')+memory, t('中文提示词　','Chinese prompts · ')+translation,
-    data.recommend_low ? t('建议开启低显存模式，先试 512 × 512 单张。','Low VRAM mode recommended. Start with one 512 × 512 image.') : ''
+    data.recommend_low ? t('建议开启低显存模式，先生成一张图片。','Use low VRAM mode and start with one image.') : ''
   ].filter(Boolean).join('\n'));
-  $('generate').disabled = submitting;
+  $('generate').disabled = submitting || setupRunning || setupStarting;
 }
 function skippedText(skipped) {
   if (!skipped?.total) return '';
   const names = {
-    not_sd15: t('非完整 SD 1.5 文生图模型','not a complete SD 1.5 text-to-image model'),
+    not_sd15: t('不支持的单文件模型','unsupported checkpoint'),
+    unsupported: t('不支持的模型架构','unsupported architecture'),
     missing_vae: t('缺少内置 VAE','missing built-in VAE'),
+    missing_encoder: t('缺少内置文本编码器','missing built-in text encoder'),
     invalid_file: t('文件头异常或文件不完整','invalid header or incomplete file'),
     unreadable: t('文件不可读','unreadable file')
   };
-  const counts = Object.entries(skipped.reasons).map(([key,n]) => n+' × '+names[key]);
+  const counts = Object.entries(skipped.reasons).map(([key,n]) => n+' × '+(names[key] || names.unsupported));
   return t('已跳过 '+skipped.total+' 个 .safetensors 文件','Skipped '+skipped.total+' .safetensors file'+(skipped.total===1?'':'s'))+
     ' · '+counts.join(' · ');
 }
@@ -631,28 +734,75 @@ function reportScan(skipped) {
   text('scan-report',skippedText(skipped));
   show('scan-report',!!skipped?.total);
 }
-function preferences() {
+// Changes to model folders and combinations stay in a draft until Save succeeds.
+let combinations = [], scanResult = null;
+let scanRevision = 0, probeRevision = 0;
+let scanning = false, probing = false, saving = false, browsing = false;
+const settingsTabs = [...all('#preferences [role="tab"]')];
+function switchTab(tab) {
+  for (const element of settingsTabs) {
+    const active = element === tab;
+    element.setAttribute('aria-selected', String(active));
+    element.tabIndex = active ? 0 : -1;
+    show(element.getAttribute('aria-controls'),active);
+  }
+  const translate = tab.id === 'translation-tab';
+  show('test-env',tab.id === 'env-tab');
+  show('save-prefs',!translate);
+  text('cancel-prefs',translate ? t('关闭','Close') : t('取消','Cancel'));
+  show('prefs-error',false);
+  tab.focus();
+  if (tab.id === 'models-tab' && !scanResult && !scanning) scanModels();
+  prefsButtons();
+}
+settingsTabs.forEach((tab,i) => {
+  click(tab.id,() => switchTab(tab));
+  tab.addEventListener('keydown',e => {
+    const n = settingsTabs.length;
+    const index = {ArrowLeft:(i+n-1)%n, ArrowRight:(i+1)%n, Home:0, End:n-1}[e.key];
+    if (index != null) {
+      e.preventDefault();
+      switchTab(settingsTabs[index]);
+    }
+  });
+});
+function prefsButtons() {
+  const editor = !$('combo-editor').hidden;
+  const busy = probing || saving || browsing || setupStarting || setupRunning;
+  $('save-prefs').disabled = scanning || busy || editor;
+  $('test-env').disabled = busy;
+  $('new-combo').disabled = scanning || saving;
+  $('scan-models').disabled = scanning || saving || editor;
+}
+function preferences(tab = 'env-tab') {
   if (!status) { toast(t('请等待本地服务连接。','Waiting for the local service.')); return; }
   closeDrawers();
   const settings = status.settings;
   for (const key of ['comfy_dir','python_exe','output_dir']) $(key).value = settings[key];
-  $('checkpoint_dirs').value = settings.checkpoint_dirs.join('\n');
+  for (const key of ['checkpoint_dirs','model_dirs']) $(key).value = (settings[key] || []).join('\n');
+  combinations = [...(settings.combinations || [])];
+  scanResult = null;
+  closeEditor();
+  $('missing').open = false;
+  for (const page of all('#preferences [role="tabpanel"]')) page.scrollTop = 0;
   fillModels($('default_model'),settings.default_model,true);
   reportScan(status.skipped);
   show('env-report',false);
-  show('prefs-error',false);
   $('preferences').showModal();
+  switchTab($(tab));
 }
-click('settings',preferences);
-click('connection',preferences);
+click('settings',() => preferences());
+click('connection',() => preferences(setupRunning ? 'translation-tab' : 'env-tab'));
+click('manage-models',() => preferences('models-tab'));
+click('open-models',() => switchTab($('models-tab')));
 for (const [id,route] of [['output','open-output'],['browser','open-browser']]) {
   click(id, async () => {
     try { await api(route,{}); closeDrawers(); }
     catch (err) { closeDrawers(); toast(err.message); }
   });
 }
-function directories() {
-  return $('checkpoint_dirs').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+function directories(field) {
+  return $(field).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 }
 function prefsError(e) {
   text('prefs-error',e.message);
@@ -663,19 +813,181 @@ function prefsError(e) {
   show('prefs-error',true);
 }
 function readSettings() {
-  const data = {checkpoint_dirs:directories()};
+  const data = {checkpoint_dirs:directories('checkpoint_dirs'),model_dirs:directories('model_dirs'),combinations};
   for (const field of ['comfy_dir','python_exe','output_dir','default_model']) data[field] = $(field).value.trim();
   return data;
 }
-let probeRevision = 0;
-function editedSettings() {
+function editedSettings(field) {
   ++probeRevision;
   show('env-report',false);
   show('prefs-error',false);
+  if (!['comfy_dir','checkpoint_dirs','model_dirs'].includes(field)) return;
+  ++scanRevision;
+  scanResult = null;
+  scanning = false;
+  closeEditor();
+  renderCombinations();
+  show('missing',false);
   show('scan-report',false);
+  text('scan-summary',t('目录已更改，请重新扫描。','Folders changed. Rescan to update.'));
 }
-for (const field of ['comfy_dir','python_exe','checkpoint_dirs']) $(field).addEventListener('input',editedSettings);
-$('preferences').addEventListener('close',() => { ++probeRevision; });
+for (const field of ['comfy_dir','python_exe','checkpoint_dirs','model_dirs','output_dir']) {
+  $(field).addEventListener('input',() => editedSettings(field));
+}
+$('preferences').addEventListener('close',() => {
+  ++probeRevision;
+  ++scanRevision;
+  scanning = false;
+});
+async function scanModels() {
+  const revision = ++scanRevision;
+  scanning = true;
+  scanResult = null;
+  prefsButtons();
+  show('prefs-error',false);
+  show('missing',false);
+  show('scan-report',false);
+  text('scan-summary',t('正在读取模型文件头…','Reading model headers…'));
+  renderCombinations();
+  try {
+    const result = await api('scan-models',readSettings());
+    if (revision !== scanRevision) return;
+    scanResult = result;
+    fillModels($('default_model'),$('default_model').value,true,result.models);
+    const count = result.models.length;
+    text('scan-summary',t('可用模型 '+count+' 个',count+' model'+(count===1?'':'s')+' available'));
+    reportScan(result.skipped);
+    show('missing',!!result.missing.length);
+    text('missing-title',t('需补齐或手动选择的组件','Missing or ambiguous components')+' · '+result.missing.length);
+    $('missing-items').replaceChildren(...result.missing.map(m => {
+      const parts = m.parts.map(part => part === 'Turbo' ? t('请确认是 Turbo 版本','Confirm the Turbo variant') : part);
+      const label = status.profiles[m.architecture]?.label;
+      return dom('li','',[m.name, label, parts.join(', ')].filter(Boolean).join(' · '));
+    }));
+    return true;
+  } catch (err) {
+    if (revision !== scanRevision) return;
+    text('scan-summary',t('扫描未完成','Scan incomplete'));
+    prefsError(err);
+  } finally {
+    if (revision === scanRevision) {
+      scanning = false;
+      renderCombinations();
+      prefsButtons();
+    }
+  }
+}
+click('scan-models',scanModels);
+function renderCombinations() {
+  $('combo-list').replaceChildren(...combinations.map((c,i) => {
+    const row = dom('div','combo-item');
+    const label = status.profiles[c.architecture]?.label || c.architecture;
+    const name = c.name || scanResult?.components.main.find(m => m.id === c.main)?.name || label;
+    const info = dom('div');
+    info.append(dom('strong','',name));
+    if (name !== label) info.append(dom('small','',label));
+    if (scanResult?.invalid.includes(i)) {
+      info.append(dom('small','warning',t('组件不可用，请移除或重新配置。','Unavailable components. Remove or reconfigure.')));
+    }
+    const remove = button(t('移除组合 ','Remove combination ')+name,'trash',() => {
+      combinations.splice(i,1);
+      closeEditor();
+      scanModels();
+    });
+    remove.disabled = scanning || saving;
+    row.append(info,remove);
+    return row;
+  }));
+}
+function closeEditor() {
+  show('combo-editor',false);
+  show('new-combo',true);
+  $('new-combo').setAttribute('aria-expanded','false');
+  prefsButtons();
+}
+click('new-combo',async () => {
+  if (!scanResult && !await scanModels()) return;
+  if (!scanResult || $('models-page').hidden) return;
+  const options = Object.entries(status.profiles).filter(([,p]) => p.roles.length);
+  $('architecture').replaceChildren(...options.map(([key,p]) => new Option(p.label,key)));
+  const candidate = options.find(([key]) => scanResult.components.main.some(m => m.architectures.includes(key)));
+  if (candidate) $('architecture').value = candidate[0];
+  $('combo-name').value = '';
+  show('combo-editor',true);
+  show('new-combo',false);
+  $('new-combo').setAttribute('aria-expanded','true');
+  fillComponents();
+  prefsButtons();
+  $('architecture').focus();
+  $('combo-editor').scrollIntoView({block:'start'});
+});
+click('cancel-combo',() => { closeEditor(); $('new-combo').focus(); });
+function fillComponents() {
+  const arch = $('architecture').value;
+  const {main,encoders,vae} = scanResult.components;
+  const missing = [];
+  function load(select,options,label) {
+    const choices = options.map(part => new Option(part.source ? part.name+' · '+part.source : part.name,part.id));
+    if (!choices.length) missing.push(label);
+    if (choices.length !== 1) {
+      const prompt = choices.length ? t('请选择','Choose a file') : t('未找到匹配文件','No matching file');
+      choices.unshift(new Option(prompt,''));
+    }
+    select.disabled = !options.length;
+    select.replaceChildren(...choices);
+  }
+  load($('main-model'),main.filter(m => m.architectures.includes(arch)),t('主模型','Diffusion model'));
+  $('turbo-confirmed').checked = false;
+  load($('vae'),vae.filter(m => m.architectures.includes(arch)),'VAE');
+  $('encoder-fields').replaceChildren(...status.profiles[arch].roles.map((role,i) => {
+    const row = dom('div');
+    const label = dom('label','label',t('文本编码器 · ','Text encoder · ')+role);
+    const wrapper = dom('div','select');
+    const select = dom('select');
+    label.htmlFor = select.id = 'encoder-'+i;
+    load(select,encoders.filter(m => m.roles.includes(role)),role);
+    const arrow = dom('span');
+    arrow.append(icon('down'));
+    wrapper.append(select,arrow);
+    row.append(label,wrapper);
+    return row;
+  }));
+  show('parts-hint',!!missing.length);
+  text('parts-hint',t('缺少匹配组件，请检查模型目录。','Check your folders for missing components.')+' '+missing.join(', '));
+  validateSelection();
+}
+function validateSelection() {
+  const fields = [...all('#combo-editor select')];
+  for (const select of fields) select.title = select.selectedOptions[0]?.text || '';
+  const main = scanResult?.components.main.find(part => part.id === $('main-model').value);
+  const checkTurbo = $('architecture').value.endsWith('_turbo') && !!main && !/turbo/i.test(main.name);
+  show('turbo-confirmation',checkTurbo);
+  $('add-combo').disabled = fields.some(select => !select.value) || (checkTurbo && !$('turbo-confirmed').checked);
+}
+$('architecture').addEventListener('change',fillComponents);
+$('main-model').addEventListener('change',() => { $('turbo-confirmed').checked = false; });
+$('combo-editor').addEventListener('change',validateSelection);
+click('add-combo',async () => {
+  const architecture = $('architecture').value;
+  const main = $('main-model').value, vae = $('vae').value;
+  const encoders = [...all('#encoder-fields select')].map(el => el.value);
+  const name = $('combo-name').value.trim();
+  if (/[/\\:\x00-\x1f]/.test(name)) {
+    text('parts-hint',t('组合名称不能包含斜杠、反斜杠或冒号。','Use a name without slashes, backslashes or colons.'));
+    show('parts-hint',true);
+    $('combo-name').focus();
+    return;
+  }
+  if (combinations.some(c => c.architecture === architecture && c.main === main && c.vae === vae &&
+      c.encoders.join(',') === encoders.join(','))) {
+    text('parts-hint',t('该组合已在列表中。','This combination is already listed.'));
+    show('parts-hint',true);
+    return;
+  }
+  combinations.push({architecture,main,vae,encoders,name});
+  closeEditor();
+  if (await scanModels()) $('default_model').focus();
+});
 function envReport(message, pass) {
   const report = $('env-report');
   report.dataset.pass = String(pass);
@@ -685,7 +997,8 @@ function envReport(message, pass) {
 }
 click('test-env',async () => {
   const current = ++probeRevision;
-  $('test-env').disabled = $('save-prefs').disabled = true;
+  probing = true;
+  prefsButtons();
   show('prefs-error',false);
   envReport(t('正在检查本机环境，不会加载模型…','Checking the local environment without loading a model…'),true);
   try {
@@ -714,26 +1027,38 @@ click('test-env',async () => {
   } catch (err) {
     if (current === probeRevision) envReport(err.message,false);
   } finally {
-    $('test-env').disabled = $('save-prefs').disabled = false;
+    probing = false;
+    prefsButtons();
   }
 });
 for (const el of all('[data-picker]')) el.addEventListener('click',async () => {
+  if (browsing) return;
   const target = el.dataset.picker;
+  browsing = true;
+  prefsButtons();
+  translationButtons();
   el.disabled = true;
   show('prefs-error',false);
   try {
     const {path} = await api('browse',{target});
     if (path) {
-      $(target).value = target === 'checkpoint_dirs'
-        ? Array.from(new Set([...directories(),path])).join('\n') : path;
-      if (target !== 'output_dir') editedSettings();
+      $(target).value = ['checkpoint_dirs','model_dirs'].includes(target)
+        ? Array.from(new Set([...directories(target),path])).join('\n') : path;
+      $(target).dispatchEvent(new Event('input'));
     }
   } catch (e) { prefsError(e); }
-  finally { el.disabled = false; }
+  finally {
+    browsing = false;
+    el.disabled = false;
+    prefsButtons();
+    translationButtons();
+  }
 });
 $('prefs-form').addEventListener('submit',async event => {
   event.preventDefault();
-  $('save-prefs').disabled = true;
+  if ($('save-prefs').disabled || $('save-prefs').hidden) return;
+  saving = true;
+  prefsButtons();
   show('prefs-error',false);
   const data = readSettings();
   try {
@@ -745,8 +1070,58 @@ $('prefs-form').addEventListener('submit',async event => {
     toast([t('已保存本机设置','Local settings saved'),skippedText(reply.skipped)].filter(Boolean).join(' · '));
     refresh();
   } catch (e) { prefsError(e); }
-  finally { $('save-prefs').disabled = false; }
+  finally { saving = false; prefsButtons(); }
 });
+
+let setupStarting = false, setupRunning = false;
+function translationButtons() {
+  const busy = setupStarting || setupRunning || browsing;
+  $('translation_python').disabled = $('translation_archive').disabled = busy;
+  $('setup-translation').disabled = busy;
+  $('use-local').disabled = busy || !$('translation_archive').value.trim();
+  for (const picker of all('#translation-page [data-picker]')) picker.disabled = busy;
+  prefsButtons();
+}
+function showTranslation(info) {
+  const installed = status.translation === 'local';
+  text('translation-state',installed ? t('已启用离线翻译','Offline translator ready') : t('内置词典','Built-in dictionary'));
+  setupRunning = info?.status === 'running';
+  translationButtons();
+  const visible = info && info.status !== 'idle';
+  show('translation-result',visible);
+  if (!visible) return;
+  const percent = Math.round(info.progress || 0);
+  $('translation-result').dataset.state = info.status;
+  const report = [info.message,setupRunning && percent+'%'].filter(Boolean).join(' · ');
+  if ($('translation-report').textContent !== report) text('translation-report',report);
+  $('translation-progress').value = percent;
+  show('translation-progress',setupRunning);
+}
+$('translation_archive').addEventListener('input',translationButtons);
+async function setupTranslation(download) {
+  if (setupStarting || setupRunning) return;
+  const archive = $('translation_archive').value.trim();
+  const python = $('translation_python').value.trim();
+  if (download) {
+    const note = archive
+      ? t('将使用你选择的本地翻译模型，联网下载所需的 Python 依赖。','Use the selected local translation model and download the required Python dependencies.')
+      : t('将联网下载中译英翻译模型（约 74.5 MB）及额外的 Python 依赖。','Download the Chinese-to-English translation model (about 74.5 MB) and additional Python dependencies.');
+    if (!await confirmAction(t('允许联网配置离线翻译？','Allow online setup?'),note,
+      t('允许下载','Allow download'))) return;
+  } else if (!archive) return;
+  setupStarting = true;
+  translationButtons();
+  show('prefs-error',false);
+  try {
+    const info = await api('translation-setup',{archive,python,download});
+    showTranslation(info);
+    $('translation-result').scrollIntoView({block:'nearest'});
+    refresh();
+  } catch (err) { prefsError(err); }
+  finally { setupStarting = false; translationButtons(); }
+}
+click('use-local',() => setupTranslation(false));
+click('setup-translation',() => setupTranslation(true));
 
 let pollTimer, requestNumber = 0, started = false;
 let submission = null;
@@ -754,7 +1129,7 @@ function busy(active) {
   show('generate',!active);
   show('cancel',active);
   show('job',active);
-  $('generate').disabled = submitting || !status;
+  $('generate').disabled = submitting || !status || setupRunning || setupStarting;
 }
 async function updateJob(next) {
   const prior = job;
@@ -764,7 +1139,7 @@ async function updateJob(next) {
     if (first) $('cancel').disabled = false;
     if (!started && !current && !library && !$('prompt').value) current = next.session;
     busy(true);
-    if (next.dictionary_warning && next.session === current) show('dictionary-hint',true);
+    if (next.dictionary_warning && next.session === current && !profile().native) show('dictionary-hint',true);
     const percent = Math.round(next.progress || 0);
     text('job-text', (next.count > 1 ? next.done+'/'+next.count+' · ' : '') +
       (next.message || t('正在生成…','Generating…')));
@@ -800,6 +1175,8 @@ function locale() {
   text('language',t('EN','中文'));
   $('seed').setCustomValidity('');
   buildControls();
+  modelInfo();
+  qualityHint();
   render();
 }
 async function refresh() {
@@ -828,7 +1205,7 @@ async function refresh() {
     $('generate').disabled = true;
     if (!started) text('cover-prompt',err.message);
   } finally {
-    if (n === requestNumber) pollTimer = setTimeout(refresh,isRunning(job) ? 1000 : 6000);
+    if (n === requestNumber) pollTimer = setTimeout(refresh,setupRunning ? 750 : isRunning(job) ? 1000 : 6000);
   }
 }
 click('language', async () => {
@@ -850,6 +1227,7 @@ click('language', async () => {
 });
 async function generate() {
   if (submitting || isRunning(job) || !status) return;
+  if (setupRunning || setupStarting) return preferences('translation-tab');
   if (!status.ready) return preferences();
   if (missingModel || !$('model').value) {
     missingWarning();
@@ -872,15 +1250,23 @@ async function generate() {
     $('seed').reportValidity();
     return;
   }
+  const selected = selectedModel();
+  if (selected?.risk) {
+    const proceed = await confirmAction(t('可用资源可能不足','Low memory warning'),
+      t('加载此模型可能耗尽可用内存或显存，导致电脑长时间卡顿。建议保存工作，或改用较小的模型。','Loading this model may exhaust RAM or VRAM and freeze your computer. Save your work or use a smaller model.'),
+      t('仍要生成','Generate anyway'));
+    if (!proceed || selectedModel()?.id !== selected.id || submitting || isRunning(job)) return;
+  }
   error('');
   const [width,height] = sizes[ratio];
   const session = current || crypto.randomUUID();
   const request = {
     session, prompt, width, height, style, count,
-    model:$('model').value, negative:$('negative').value.trim(),
+    model:$('model').value, negative:negativePrompt(),
     steps:Number($('steps').value), cfg:Number($('cfg').value), seed:Number($('seed').value),
-    low_vram:$('low').checked
+    low_vram:$('low').checked, auto_negative:$('auto_negative').checked, png_metadata:$('png_metadata').checked
   };
+  if (profile().guidance != null) request.guidance = Number($('guidance').value);
   if (parent) request.parent_id = parent.id;
   current = session;
   clearTimeout(pollTimer);
@@ -890,7 +1276,7 @@ async function generate() {
   const original = $('prompt').value;
   try {
     const next = await api('generate',request);
-    show('dictionary-hint',!!next.dictionary_warning);
+    show('dictionary-hint',!!next.dictionary_warning && !profile().native);
     submission = {id:next.id,prompt:original};
     if (!isRunning(next)) job = {...next,status:'queued'};
     await updateJob(next);

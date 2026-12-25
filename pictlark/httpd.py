@@ -14,6 +14,7 @@ import webbrowser
 
 from .catalog import SettingsError
 from .i18n import tr
+from .profiles import PROFILES
 from .studio import Studio, WEB, short
 
 
@@ -36,7 +37,8 @@ class Server(http.server.ThreadingHTTPServer):
             raise ValueError("无法打开，请检查默认浏览器或文件夹路径。")
 
     def pick(self, target):
-        if target not in ("comfy_dir", "python_exe", "checkpoint_dirs", "output_dir"):
+        if target not in ("comfy_dir", "python_exe", "checkpoint_dirs", "output_dir",
+                          "model_dirs", "translation_archive", "translation_python"):
             raise ValueError("无效操作。")
         if not self.studio.picker_lock.acquire(False):
             raise ValueError("选择窗口已打开。")
@@ -47,7 +49,10 @@ class Server(http.server.ThreadingHTTPServer):
             try:
                 root.withdraw()
                 root.attributes("-topmost", True)
-                if target == "python_exe":
+                if target == "translation_archive":
+                    return filedialog.askopenfilename(parent=root,
+                        filetypes=[("Argos model", "*.argosmodel")]) or ""
+                if target in ("python_exe", "translation_python"):
                     return filedialog.askopenfilename(parent=root, filetypes=[("Python","python*.exe"), ("All", "*")]) or ""
                 return filedialog.askdirectory(parent=root) or ""
             finally:
@@ -95,6 +100,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def state(self):
         data = self.server.studio.status()
         data["message"] = tr(data["message"],self.en)
+        setup = data["translation_setup"]
+        setup["message"] = tr(setup["message"], self.en)
         if data["job"]:
             data["job"]["message"] = tr(data["job"]["message"],self.en)
         return data
@@ -171,9 +178,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         s = self.server.studio
         if path == "/api/test-environment":
             return self.reply(200, s.test_environment(body))
+        if path == "/api/scan-models":
+            return self.reply(200, s.scan_models(body))
+        if path == "/api/translation-setup":
+            setup = s.setup_translation(body)
+            setup["message"] = tr(setup["message"], self.en)
+            return self.reply(202, setup)
         if path == "/api/prompt-check":
-            warning = s.assistant.dictionary_warning(short(body.get("prompt", "")),
-                                                     short(body.get("negative", "")), bool(body.get("followup")))
+            model = next((m for m in s.models if m["id"] == body.get("model")), None)
+            native = model and PROFILES[model["architecture"]]["native"]
+            warning = not native and s.assistant.dictionary_warning(
+                short(body.get("prompt", "")), short(body.get("negative", "")), bool(body.get("followup")))
             return self.reply(200, {"dictionary_warning": warning})
         if path == "/api/settings":
             s.setup(body)
@@ -201,6 +216,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/api/browse":
             return self.reply(200, {"path":self.server.pick(body.get("target"))})
         elif path == "/api/open-output":
+            s.validate_output(s.settings)
             output = Path(s.settings["output_dir"])
             output.mkdir(exist_ok=True, parents=True)
             if os.name == "nt":

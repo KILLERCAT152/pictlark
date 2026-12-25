@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import struct
 import subprocess
 import tempfile
 import unittest
@@ -11,17 +10,7 @@ from unittest.mock import patch
 from pictlark import catalog, probe
 
 
-def checkpoint(file, channels=768, vae=True):
-    shapes = {
-        "model.diffusion_model.input_blocks.0.0.weight": [1,4],
-        "cond_stage_model.transformer.text_model.embeddings.token_embedding.weight": [1,channels],
-        "transformer.attn2.to_k.weight": [1,channels],
-    }
-    if vae:
-        shapes["first_stage_model.encoder.conv_in.weight"] = [1]
-    h = json.dumps({name:{"data_offsets":[0,1],"shape":shape} for name,shape in shapes.items()}).encode()
-    file.parent.mkdir(parents=True,exist_ok=True)
-    file.write_bytes(struct.pack("<Q",len(h)) + h + b"x")
+from model_fixtures import checkpoint
 
 
 class CatalogTests(unittest.TestCase):
@@ -37,12 +26,12 @@ class CatalogTests(unittest.TestCase):
         (folder/"ignore.ckpt").touch()
         models, summary = catalog.scan([self.root, folder, self.root])
         self.assertEqual([m["name"] for m in models], ["good"])
-        self.assertEqual(summary, {"total":3,"reasons":{"not_sd15":1,"missing_vae":1,"invalid_file":1}})
+        self.assertEqual(summary, {"total":3,"reasons":{"missing_encoder":1,"missing_vae":1,"invalid_file":1}})
         self.assertNotIn(str(self.root),str(summary))
 
     def test_all_unsupported_and_unreadable(self):
         checkpoint(self.root/"xl.safetensors",1280)
-        self.assertEqual(catalog.scan([self.root])[1],{"total":1,"reasons":{"not_sd15":1}})
+        self.assertEqual(catalog.scan([self.root])[1],{"total":1,"reasons":{"unsupported":1}})
         with patch.object(Path,"open",side_effect=PermissionError):
             self.assertEqual(catalog.scan([self.root])[1]["reasons"],{"unreadable":1})
         self.assertEqual(catalog.scan([]),([],{"total":0,"reasons":{}}))

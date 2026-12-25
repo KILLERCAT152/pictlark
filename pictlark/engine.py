@@ -13,10 +13,13 @@ import subprocess
 import threading
 import time
 
+from .profiles import PROFILES
+
 
 _WORKER = Path(__file__).resolve().with_name("engine_worker.py")
 _IDLE_SECONDS = 90
 _STALL_SECONDS = 300
+_MISMATCH = "模型组件不匹配，请检查架构、文本编码器和 VAE。"
 
 
 def _messages(stream, events):
@@ -113,23 +116,54 @@ class Engine:
                 process.kill()
                 process.wait(timeout=5)
 
+    def _weight(self, file):
+        try:
+            path = Path(file)
+            if (path.is_absolute() and not path.anchor.startswith(("//", "\\\\"))
+                    and path.suffix.lower() == ".safetensors"):
+                path = path.resolve()
+                if (path.suffix.lower() == ".safetensors"
+                        and any(path.is_relative_to(root) for root in self.checkpoint_dirs)
+                        and path.is_file()):
+                    return str(path)
+        except (OSError, RuntimeError, TypeError, ValueError):
+            pass  # Do not surface a path or a filesystem exception in the client.
+        raise RuntimeError("请在已配置的模型目录中选择有效的 .safetensors 文件。")
+
     def generate(self, checkpoint: Path, prompt: str, negative: str, width: int,
                  height: int, steps: int, cfg: float, seed: int, low_vram: bool,
-                 progress: Callable[[int, str], None], cancel: threading.Event) -> bytes:
+                 progress: Callable[[int, str], None], cancel: threading.Event, *,
+                 architecture="sd15", encoders=(), vae=None, guidance=None) -> bytes:
         if not self._render.acquire(blocking=False):
             raise RuntimeError("本地绘图引擎正在工作，请等待当前任务完成。")
         try:
             if cancel.is_set():
                 raise RuntimeError("已取消生成。")
-            path = Path(checkpoint).resolve()
-            if (path.suffix.lower() != ".safetensors" or not path.is_file()
-                    or not any(path.is_relative_to(root) for root in self.checkpoint_dirs)):
-                raise RuntimeError("请在已配置的模型目录中选择有效的 .safetensors 文件。")
-            if width < 16 or height < 16 or width % 8 or height % 8:
+            profile = PROFILES.get(architecture) if isinstance(architecture, str) else None
+            if (not profile or not isinstance(encoders, (tuple, list))
+                    or len(encoders) != len(profile["roles"]) or bool(vae) != bool(encoders)):
+                raise RuntimeError(_MISMATCH)
+            path = self._weight(checkpoint)
+            encoders = [self._weight(file) for file in encoders]
+            vae = self._weight(vae) if vae else None
+            if encoders and len({path, *encoders, vae}) != 2 + len(encoders):
+                raise RuntimeError(_MISMATCH)
+            if (type(width) is not int or type(height) is not int or width < 16 or height < 16
+                    or width % 8 or height % 8):
                 raise RuntimeError("图片宽高需为 8 的倍数，且至少为 16。")
-            if not (1 <= steps <= 10000 and 0 <= cfg <= 100 and 0 <= seed < 2**64):
+            if profile["roles"] and (width % 16 or height % 16):
+                raise RuntimeError("不支持该分辨率。")
+            if guidance is None:
+                guidance = profile["guidance"]
+            if not (type(steps) is int and 1 <= steps <= 60
+                    and type(cfg) in (int, float) and 1 <= cfg <= 15
+                    and (not profile["fixed_cfg"] or cfg == profile["cfg"])
+                    and type(seed) is int and 0 <= seed < 2**64
+                    and (guidance is None or (profile["guidance"] is not None
+                         and type(guidance) in (int, float) and 0 <= guidance <= 15))):
                 raise RuntimeError("请检查采样步数、提示词引导强度和种子。")
-            job = dict(checkpoint=str(path), prompt=prompt, negative=negative,
+            job = dict(checkpoint=path, prompt=prompt, negative=negative, architecture=architecture,
+                       encoders=encoders, vae=vae, guidance=guidance,
                        width=width, height=height, steps=steps, cfg=cfg, seed=seed)
             progress(0, "正在准备绘图")
             with self._state:
@@ -158,9 +192,11 @@ class Engine:
                     raise RuntimeError("本地绘图引擎已退出，请检查 Python 环境和 engine.log。")
                 if "error" in event:
                     detail = event["error"]
+                    if detail == "missing_nodes":
+                        raise RuntimeError("当前 ComfyUI 缺少此模型所需的内置节点，请升级 ComfyUI 或切换模型。")
                     if "out of memory" in detail.lower():
                         raise RuntimeError("显存不足，请开启低显存模式或降低分辨率。")
-                    raise RuntimeError(f"本地模型加载或生成失败：{detail[:350]}")
+                    raise RuntimeError("本地模型加载或生成失败，请检查模型组合和 engine.log。")
                 if "progress" in event:
                     progress(event["progress"], event["text"])
                 if "png" in event:
@@ -181,6 +217,6 @@ class Engine:
             self.close()
             if isinstance(exc, RuntimeError):
                 raise
-            raise RuntimeError(f"本地绘图引擎出错：{exc}") from exc
+            raise RuntimeError("本地绘图引擎出错，请检查 Python 环境和 engine.log。") from exc
         finally:
             self._render.release()

@@ -2,7 +2,6 @@
 from http.client import HTTPConnection
 import json
 from pathlib import Path
-import struct
 from tempfile import TemporaryDirectory
 import threading
 import unittest
@@ -13,23 +12,15 @@ from pictlark.httpd import Server
 from pictlark.studio import Studio, WEB
 
 
-def fake_checkpoint(path, dimensions=768):
-    shapes = {
-        "first_stage_model.encoder.conv_in.weight":[1],
-        "model.diffusion_model.input_blocks.0.0.weight":[1,4],
-        "cond_stage_model.transformer.text_model.embeddings.token_embedding.weight":[1,dimensions],
-        "transformer_blocks.0.attn2.to_k.weight":[1,dimensions],
-    }
-    h = json.dumps({k:dict(shape=v, data_offsets=[0,2]) for k,v in shapes.items()}).encode()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(struct.pack("<Q",len(h)) + h + b"00")
+from model_fixtures import checkpoint as fake_checkpoint, split
 
 
 class DummyEngine:
     def __init__(self,*_):
         self.seeds = []
 
-    def generate(self, file, prompt, negative,w,h,steps,cfg,seed,low,progress,cancel):
+    def generate(self, file, prompt, negative,w,h,steps,cfg,seed,low,progress,cancel,**extras):
+        self.last = dict(file=file, prompt=prompt, negative=negative, size=(w, h), cfg=cfg, steps=steps, **extras)
         self.seeds.append(seed)
         progress(50,"正在绘制 1/2")
         return (WEB/"examples/fox.png").read_bytes()
@@ -197,7 +188,7 @@ class ServerTest(unittest.TestCase):
     def test_skip_counts_available_on_save_and_rejection(self):
         self.prepare()
         fake_checkpoint(self.checkpoint.parent/"other.safetensors",2048)
-        report = {"total":1,"reasons":{"not_sd15":1}}
+        report = {"total":1,"reasons":{"missing_encoder":1}}
         settings = self.app.settings.copy()
         self.assertEqual(self.call("/api/settings",settings)["skipped"],report)
         self.assertEqual(self.call("/api/status")["skipped"],report)
@@ -234,6 +225,126 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(pos[3],"dictionary")
         with self.assertRaises(ValueError):
             self.app.assistant.compose("一二三四五六七","","none")
+
+    def test_sdxl_defaults_switch_and_quality_negatives(self):
+        self.prepare()
+        fake_checkpoint(self.checkpoint.parent / "illustration.safetensors", 2048, xl=True)
+        report = self.call("/api/settings", self.app.settings)
+        xl = next(m for m in report["models"] if m["architecture"] == "sdxl")
+        data = dict(self.data, model=xl["id"])
+        for error in (dict(width=512, height=512), dict(png_metadata=1), dict(auto_negative="true"),
+                      dict(guidance=2.5)):
+            self.call("/api/generate", dict(data, **error), 400)
+        for delta, neg in (({}, prompts.QUALITY_NEGATIVE), (dict(negative="fog"), "fog"),
+                           (dict(auto_negative=False), "")):
+            self.call("/api/generate", dict(data, **delta), 202)
+            self.app.task.join(5)
+            actual = self.app.engine.last
+            self.assertEqual(actual["architecture"], "sdxl")
+            self.assertEqual(actual["size"], (1024, 1024))
+            self.assertEqual(actual["negative"], neg)
+        self.call("/api/generate", self.data, 202)
+        self.app.task.join(5)
+        self.assertEqual(self.app.engine.last["size"], (512, 512))
+
+    def test_chinese_native_and_private_scan(self):
+        self.prepare()
+        split(self.root / "more", "qwen_image_21_turbo", alias=True)
+        cfg = dict(self.app.settings, model_dirs=[str(self.root / "more")])
+        before = self.app.settings_path.read_bytes()
+        result = self.call("/api/scan-models", cfg)
+        self.assertEqual(before, self.app.settings_path.read_bytes())
+        self.assertNotIn(str(self.root), str(result))
+        self.assertEqual(len(result["models"]), 2)
+        with patch("pictlark.catalog.memory_mb", return_value=3200):
+            report = self.call("/api/settings", cfg)
+        model = next(m for m in report["models"] if m["architecture"] == "qwen_image_21_turbo")
+        self.assertTrue(model["risk"])
+        self.assertNotIn("path", model)
+        text = "请帮我画一张写着“云上茶馆”的木牌，柳絮飘飞"
+        data = dict(self.data, model=model["id"], style="none", prompt=text, negative="不要英文或拼音")
+        self.assertFalse(self.call("/api/prompt-check", data)["dictionary_warning"])
+        self.call("/api/generate", dict(data, cfg=7), 400)
+        with patch.object(self.app.assistant, "translate", side_effect=AssertionError):
+            self.call("/api/generate", data, 202)
+            self.app.task.join(5)
+        self.assertEqual(self.app.job["status"], "completed")
+        self.assertEqual(self.app.engine.last["prompt"], text)
+        self.assertEqual(self.app.engine.last["negative"], data["negative"])
+        self.assertEqual(self.app.engine.last["cfg"], 1)
+        self.assertEqual(len(self.app.engine.last["encoders"]), 1)
+        self.assertFalse(self.app.job["dictionary_warning"])
+        Path(self.app.engine.last["vae"]).unlink()
+        self.call("/api/generate", data, 400)
+
+    def test_manual_pair_and_flux_guidance(self):
+        self.prepare()
+        split(self.root / "more", "flux1_dev")
+        cfg = dict(self.app.settings, model_dirs=[str(self.root / "more")])
+        found = self.call("/api/scan-models", cfg)["components"]
+        parts = dict(architecture="flux1_dev", main=found["main"][0]["id"], name="My model",
+                     encoders=[part["id"] for part in found["encoders"]], vae=found["vae"][0]["id"])
+        bad = dict(parts, encoders=list(reversed(parts["encoders"])))
+        self.call("/api/settings", dict(cfg, combinations=[bad]), 400)
+        saved = self.call("/api/settings", dict(cfg, combinations=[parts]))
+        model = next(m for m in saved["models"] if m["name"] == "My model")
+        data = dict(self.data, model=model["id"], guidance=4.25)
+        for number in (False, float("nan"), -1, 16):
+            self.call("/api/generate", dict(data, guidance=number), 400)
+        self.call("/api/generate", data, 202)
+        self.app.task.join(5)
+        self.assertEqual(self.app.engine.last["guidance"], 4.25)
+        self.assertEqual(self.app.engine.last["negative"], "")
+        self.assertEqual(self.app.engine.last["size"], (1024, 1024))
+        self.assertIn("white cat", self.app.engine.last["prompt"])
+        restored = Studio(self.root)
+        self.addCleanup(restored.close)
+        self.assertEqual(saved["settings"]["combinations"], restored.settings["combinations"])
+
+    def test_png_export_is_opt_in_and_utf8(self):
+        self.prepare()
+        original = (WEB / "examples/fox.png").read_bytes()
+        for enabled in (False, True):
+            data = dict(self.data, png_metadata=True) if enabled else self.data
+            self.call("/api/generate", data, 202)
+            self.app.task.join(5)
+            item = self.call("/api/history")["items"][0]
+            png = self.call(item["url"])
+            if enabled:
+                self.assertIn(b"iTXtPictLark", png)
+                self.assertIn(data["prompt"].encode(), png)
+                self.assertNotIn(str(self.root).encode(), png)
+            else:
+                self.assertEqual(png, original)
+
+    def test_translation_requires_consent_and_returns_localized_status(self):
+        self.call("/api/translation-setup", {"download": 1}, 400)
+        self.call("/api/translation-setup", {}, 400)
+        self.assertFalse(self.app.checking)
+        from pictlark import translation_setup
+        entered, proceed = threading.Event(), threading.Event()
+
+        def fail(*args, **kwargs):
+            entered.set()
+            proceed.wait(4)
+            raise translation_setup.SetupError(translation_setup.PYTHON_HELP)
+
+        with patch("pictlark.translation_setup.install", side_effect=fail):
+            result = self.call("/api/translation-setup", {"download": True}, 202)
+            self.assertEqual(result["status"], "running")
+            self.assertTrue(entered.wait(2))
+            self.call("/api/translation-setup", {"download": True}, 400)
+            self.call("/api/settings", {}, 400)
+            proceed.set()
+            for _ in range(60):
+                status = self.call("/api/status")["translation_setup"]
+                if status["status"] != "running":
+                    break
+                threading.Event().wait(.02)
+        self.assertEqual(status["status"], "failed")
+        self.assertIn("Python 3.12+", status["message"])
+        zh = self.call("/api/status", **{"Accept-Language": "zh"})["translation_setup"]
+        self.assertIn("常规 Python", zh["message"])
 
 
 if __name__=="__main__":

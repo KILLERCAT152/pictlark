@@ -1,5 +1,13 @@
 # Changes · 更新记录
 
+## 0.2.0
+
+- Detect complete SDXL and SD 1.5 checkpoints by tensor headers. Pair separate FLUX.1, FLUX.2, Qwen-Image, Qwen-Image 2.1 Turbo and Z-Image-Turbo components automatically or by hand. / 通过文件头识别完整 SDXL 与 SD 1.5 模型。新增 FLUX.1、FLUX.2、Qwen-Image、Qwen-Image 2.1 Turbo、Z-Image-Turbo 的自动与手动组合。
+- Switch size, steps, CFG and FluxGuidance with the model. Warn about memory pressure and missing nodes. Newer built-ins load on demand. / 切换模型时匹配尺寸、步数、CFG 与 FluxGuidance，提示内存风险和缺少的内置节点，按需加载新节点。
+- Send Chinese directly to Qwen-Image and Z-Image. Set up optional translation in a private environment with a verified local archive or a confirmed download. / Qwen-Image 与 Z-Image 直接接收中文。通过本地翻译包或主动确认下载，在独立环境完成翻译配置。
+- Add optional quality negatives for SD and opt-in UTF-8 PNG iTXt parameters. / 新增 SD 画质优化负面词，支持自愿开启 UTF-8 PNG iTXt 参数记录。
+- SD 1.5 was rendered locally. New model families have offline tests, with real header checks for Qwen-Image 2.1 Turbo. [Verification scope](docs/guide.md#tested). / 已实测 SD 1.5 出图，新增家族已做离线测试，另核验 Qwen-Image 2.1 Turbo 真实文件头。[验证范围](docs/guide.zh-CN.md#tested)。
+
 ## 0.1.0
 
 - Preserve Chinese prompt context and split long follow-ups only at top-level commas. Warn about substantial dictionary gaps. / 保留中文语境，续写仅在外层逗号处分段，词典漏掉较多内容时显示提示。

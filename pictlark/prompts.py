@@ -16,6 +16,7 @@ STYLES = {
     "oil": "oil painting, visible brush strokes, rich pigments, textured canvas",
     "3d": "3D render, ambient occlusion, soft studio lighting, detailed materials",
 }
+QUALITY_NEGATIVE = "low quality, blurry, low resolution, watermark, compression artifacts"
 HAN = re.compile(r"[\u3400-\u9fff]")
 PHRASES = {
     "一只橘猫": "a ginger tabby cat", "小橘猫": "a ginger kitten", "橘猫": "ginger cat",
@@ -136,8 +137,14 @@ class Assistant:
         if cfg.is_file():
             try:
                 data = json.loads(cfg.read_text(encoding="utf-8-sig"))
-                exe = Path(data["python"])
-                directory = cfg.parent / "translate-zh_en-1_9"
+                from .translation_setup import NAME, PYTHON, managed
+                if "environment" in data:
+                    env = managed(cfg.parent, data)
+                    if not env:
+                        return
+                    exe, directory = env / PYTHON, env / NAME
+                else:  # Existing 0.1.0 local profiles keep working after upgrade.
+                    exe, directory = Path(data["python"]), cfg.parent / NAME
                 if (exe.is_absolute() and exe.is_file() and exe.name.lower() in {"python.exe","python","python3"}
                     and (directory / "model/model.bin").is_file() and (directory / "sentencepiece.model").is_file()):
                     self.python, self.model = exe, directory
@@ -176,13 +183,29 @@ class Assistant:
                     warnings.add("dictionary_partial")
         return [self.presets.get(x,translations.get(x,x)) for x in inputs], mode
 
-    def compose(self, prompt, negative, style, base="", *, warnings=None):
+    def compose(self, prompt, negative, style, base="", *, warnings=None, native=False,
+                auto_negative=False):
+        if native:
+            # Keep Chinese punctuation, embedded text and negative prompts intact.
+            text = continue_prompt(base, prompt) if base else prompt
+            full = ", ".join(x for x in (text, STYLES[style]) if x)
+            return text, full, negative, "native"
         edit = strip_request(prompt)
         change = BACKGROUND.match(edit) if base else None
         if change:
             edit = change[1].strip()
         # Send full sentences to the offline translator, including art terms.
-        (translated, neg), mode = self.translate([edit, negative], warnings)
+        inputs = [edit, negative]
+        if base and HAN.search(base):
+            inputs.append(base)  # cross-family follow-up from a native Chinese model
+        translated_parts, mode = self.translate(inputs, warnings)
+        translated, neg = translated_parts[:2]
+        if len(translated_parts) == 3:
+            base = translated_parts[2]
+            if not base.strip():
+                raise ValueError("未识别中文描述，请补充英文关键词。")
+        if auto_negative and not negative:
+            neg = QUALITY_NEGATIVE
         if not translated.strip():
             raise ValueError("未识别中文描述，请补充英文关键词。")
         text = continue_prompt(base, translated, bool(change)) if base else translated

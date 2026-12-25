@@ -144,11 +144,19 @@
       </header>
       <div id="controls" class="scroll">
         <div>
-          <label class="label" for="model">本地模型</label>
+          <div class="label">
+            <label for="model">本地模型</label>
+            <button class="link" id="manage-models" data-icon="plus">管理模型</button>
+          </div>
           <div class="select" data-icon="layers">
-            <select id="model"><option value="">正在读取模型…</option></select>
+            <select id="model" aria-describedby="model-info model-warning"><option value="">正在读取模型…</option></select>
             <span data-icon="down"></span>
           </div>
+          <div id="model-info" hidden>
+            <span id="model-family"></span>
+            <span id="model-language"></span>
+          </div>
+          <p id="model-warning" class="hint warning" hidden>可用内存或显存可能不足，生成时系统可能卡顿。</p>
         </div>
         <div>
           <div class="label"><span id="style-title">画面风格</span><button id="none" class="link" aria-pressed="true">默认</button></div>
@@ -178,16 +186,28 @@
             </div>
             <div>
               <label class="label" for="steps">采样步数<output id="steps-value" for="steps">20</output></label>
-              <input type="range" id="steps" min="4" max="40" value="20">
+              <input type="range" id="steps" min="1" max="60" value="20">
             </div>
-            <div>
+            <div id="cfg-field">
               <label class="label" for="cfg">提示词引导强度 (CFG)<output id="cfg-value" for="cfg">7</output></label>
               <input type="range" id="cfg" min="1" max="15" value="7" step="0.1">
+            </div>
+            <div id="guidance-field" hidden>
+              <label class="label" for="guidance">FluxGuidance<output id="guidance-value" for="guidance">3.5</output></label>
+              <input type="range" id="guidance" min="0" max="15" value="3.5" step="0.1">
             </div>
             <div>
               <label class="label" for="negative">反向提示词</label>
               <textarea id="negative" rows="3" maxlength="1000" placeholder="不希望出现的内容，例如模糊、文字"></textarea>
             </div>
+            <label class="memory">
+              <span>画质优化负面词<small id="negative-note"></small></span>
+              <input type="checkbox" role="switch" id="auto_negative" checked>
+            </label>
+            <label class="memory">
+              <span>写入 PNG 参数元数据<small>分享图片时，他人可读取提示词、模型名和生成参数</small></span>
+              <input type="checkbox" role="switch" id="png_metadata">
+            </label>
           </div>
         </details>
       </div>
@@ -200,9 +220,14 @@
   </div>
 
   <dialog id="preferences" aria-labelledby="preferences-title">
-    <form id="prefs-form">
+    <form id="prefs-form" autocomplete="off">
       <header><h2 id="preferences-title">本机设置</h2><button type="button" class="icon-button dismiss" data-icon="close" aria-label="关闭设置"></button></header>
-      <div class="dialog-body scroll fields">
+      <div class="tabs" role="tablist" aria-labelledby="preferences-title">
+        <button id="env-tab" type="button" role="tab" aria-controls="env-page" aria-selected="true">运行环境</button>
+        <button id="models-tab" type="button" role="tab" aria-controls="models-page" aria-selected="false" tabindex="-1">图片模型</button>
+        <button id="translation-tab" type="button" role="tab" aria-controls="translation-page" aria-selected="false" tabindex="-1">离线翻译</button>
+      </div>
+      <div id="env-page" role="tabpanel" aria-labelledby="env-tab" class="dialog-body scroll fields">
         <div id="system-info"></div>
         <div id="env-report" role="status" hidden></div>
         <div>
@@ -210,32 +235,118 @@
           <div class="path"><input type="text" id="comfy_dir" placeholder="包含 main.py 的文件夹"><button type="button" class="button" data-picker="comfy_dir">浏览</button></div>
         </div>
         <div>
-          <label for="python_exe" class="label">Python 解释器</label>
+          <label for="python_exe" class="label">ComfyUI 的 Python 解释器</label>
           <div class="path"><input type="text" id="python_exe" placeholder="用于运行 ComfyUI 的 python.exe"><button type="button" class="button" data-picker="python_exe">浏览</button></div>
-        </div>
-        <div>
-          <label for="checkpoint_dirs" class="label">模型目录<small>每行一个文件夹</small></label>
-          <div class="path"><textarea id="checkpoint_dirs" rows="2"></textarea><button type="button" class="button" data-picker="checkpoint_dirs">添加</button></div>
-          <p id="scan-report" role="status" hidden></p>
         </div>
         <div>
           <label for="output_dir" class="label">原图保存目录</label>
           <div class="path"><input type="text" id="output_dir"><button type="button" class="button" data-picker="output_dir">浏览</button></div>
         </div>
+        <button type="button" class="jump" id="open-models"><span data-icon="layers">配置图片模型</span><span data-icon="arrow"></span></button>
+      </div>
+      <div id="models-page" role="tabpanel" aria-labelledby="models-tab" class="dialog-body scroll fields" hidden>
+        <div>
+          <label for="checkpoint_dirs" class="label">单文件模型目录<small>每行一个文件夹</small></label>
+          <div class="path"><textarea id="checkpoint_dirs" rows="2" placeholder="SD 1.5 / SDXL · checkpoints"></textarea><button type="button" class="button" data-picker="checkpoint_dirs">添加</button></div>
+        </div>
+        <div>
+          <label for="model_dirs" class="label">分离式模型根目录<small>可选，每行一个文件夹</small></label>
+          <div class="path"><textarea id="model_dirs" rows="2" placeholder="例如 ComfyUI 的 models 目录"></textarea><button type="button" class="button" data-picker="model_dirs">添加</button></div>
+          <p class="hint">自动扫描 ComfyUI/models、与 ComfyUI 并列的 comfy-models 和与 checkpoints 并列的组件目录。可额外添加包含 diffusion_models 或 unet、text_encoders 或 clip、vae 的根目录。</p>
+        </div>
+        <div>
+          <div class="scan-line">
+            <span id="scan-summary" role="status"></span>
+            <button type="button" id="scan-models" class="button" data-icon="reset">重新扫描</button>
+          </div>
+          <p id="scan-report" role="status" hidden></p>
+          <details id="missing" hidden>
+            <summary><span id="missing-title"></span><span data-icon="down"></span></summary>
+            <ul id="missing-items"></ul>
+          </details>
+        </div>
         <div>
           <label for="default_model" class="label">默认模型</label>
           <div class="select"><select id="default_model"></select><span data-icon="down"></span></div>
-            <p class="hint" id="model-path" hidden></p>
-          <p class="hint">更改模型目录后，先保存设置，再回来选择新模型。</p>
+        </div>
+        <div class="combos">
+          <div class="label"><span>自定义模型组合</span><button type="button" class="link" id="new-combo" data-icon="plus" aria-controls="combo-editor" aria-expanded="false">添加组合</button></div>
+          <p id="combo-help" class="hint">组件匹配且唯一时会自动组合。多个组件可选时，请手动搭配。</p>
+          <div id="combo-list"></div>
+          <div class="fields" id="combo-editor" hidden>
+            <div>
+              <label for="architecture" class="label">模型架构</label>
+              <div class="select"><select id="architecture"></select><span data-icon="down"></span></div>
+            </div>
+            <div>
+              <label for="main-model" class="label">主模型</label>
+              <div class="select"><select id="main-model"></select><span data-icon="down"></span></div>
+              <label id="turbo-confirmation" class="hint warning" hidden>
+                <input type="checkbox" id="turbo-confirmed">
+                <span>无法自动核实版本。我确认主模型是 Turbo 版本。</span>
+              </label>
+            </div>
+            <div id="encoder-fields" class="fields"></div>
+            <div>
+              <label for="vae" class="label">图像解码器 (VAE)</label>
+              <div class="select"><select id="vae"></select><span data-icon="down"></span></div>
+            </div>
+            <div>
+              <label for="combo-name" class="label">组合名称<small>可选</small></label>
+              <input type="text" id="combo-name" maxlength="80" placeholder="留空使用主模型名称">
+            </div>
+            <p id="parts-hint" class="hint warning" role="status" hidden></p>
+            <div class="dialog-actions">
+              <button type="button" id="cancel-combo" class="button">取消</button>
+              <button type="button" id="add-combo" class="button primary">加入列表</button>
+            </div>
+          </div>
+          <p class="hint">保存设置后，模型即可在创作页切换。移除组合不会删除本地文件。</p>
+        </div>
+      </div>
+      <div id="translation-page" role="tabpanel" aria-labelledby="translation-tab" class="dialog-body scroll fields" hidden>
+        <div class="translation-note">
+          <div class="label"><span>中文提示词翻译</span><span id="translation-state"></span></div>
+          <p class="hint">为 SD 和 FLUX 系列提供中译英。原生支持中文的模型直接使用原文。</p>
+        </div>
+        <div>
+          <label for="translation_python" class="label">系统 Python 3.12+<small>可选</small></label>
+          <div class="path"><input type="text" id="translation_python" placeholder="留空自动查找系统 Python"><button type="button" class="button" data-picker="translation_python">浏览</button></div>
+          <p class="hint">需要带 venv 和 pip 的完整版 Python。如未找到，请安装或选择现有解释器。翻译依赖将独立安装，不会修改 ComfyUI 环境。</p>
+        </div>
+        <div>
+          <label for="translation_archive" class="label">本地翻译模型<small>可选</small></label>
+          <div class="path"><input type="text" id="translation_archive" placeholder="选择官方中译英 1.9 .argosmodel 文件"><button type="button" class="button" data-picker="translation_archive">浏览</button></div>
+          <p class="hint">已有模型和依赖时可离线配置。只有确认联网后，才会下载所需依赖和缺少的翻译模型（约 74.5 MB）。</p>
+          <p class="hint">离线安装时，可将依赖的 .whl 文件放入 02-Runtime/translation/wheels。</p>
+        </div>
+        <div>
+          <div class="dialog-actions">
+            <button type="button" class="button" id="use-local">仅用本地文件</button>
+            <button type="button" class="button primary" id="setup-translation">一键配置…</button>
+          </div>
+          <p class="hint">翻译配置完成后立即生效。其他设置需要另行保存。</p>
+        </div>
+        <div id="translation-result" hidden>
+          <p id="translation-report" role="status"></p>
+          <progress id="translation-progress" max="100" aria-label="翻译配置进度"></progress>
         </div>
       </div>
       <p id="prefs-error" class="dialog-error" role="alert" hidden></p>
       <footer>
         <button type="button" class="button" id="test-env">测试环境</button>
-        <button type="button" class="button dismiss">取消</button>
+        <button type="button" id="cancel-prefs" class="button dismiss">取消</button>
         <button class="button primary" id="save-prefs">保存设置</button>
       </footer>
     </form>
+  </dialog>
+  <dialog id="permission" aria-labelledby="permission-title" aria-describedby="permission-note">
+    <header><h2 id="permission-title"></h2></header>
+    <div class="dialog-body" id="permission-note"></div>
+    <footer>
+      <button type="button" autofocus class="button dismiss">取消</button>
+      <button type="button" class="button primary" id="accept"></button>
+    </footer>
   </dialog>
   <dialog id="viewer" aria-label="图片预览">
     <button class="icon-button dismiss" data-icon="close" aria-label="关闭预览"></button>
