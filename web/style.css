@@ -235,7 +235,8 @@ progress::-moz-progress-bar { background: var(--mint); }
 .work { min-width: 0; }
 .work .art img { object-fit: cover; aspect-ratio: 1; }
 .work-name { display: block; font-size: 13px; margin-top: 9px; }
-.work .actions { justify-content: space-between; margin-top: 4px; }
+.work .actions { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 0; margin-top: 4px; }
+.work .actions .icon-button { width: 100%; }
 .empty { grid-column: 1/-1; padding: 16vh 0; display: flex; flex-direction: column; align-items: center; gap: 16px; color: var(--muted); }
 .empty > .icon { width: 36px; height: 36px; }
 
@@ -360,13 +361,11 @@ dialog footer { justify-content: end; border-top: 1px solid var(--line); }
   .compose-bar .button { padding: 10px 14px; font-size: 13px; }
   #summary { gap: 5px; }
   #works { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
-  .work .actions { gap: 0; }
-  .work .actions .icon-button { width: 28px; }
   .context { font-size: 12px; }
 }
 @media (max-width: 410px) {
   #char-count, #summary .icon { display: none; }
-  .work .actions .icon-button { width: 24px; }
+  .work .actions { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::after { transition: none !important; }
@@ -393,3 +392,130 @@ dialog footer { justify-content: end; border-top: 1px solid var(--line); }
   :lang(en) #connection[data-ready=true] #status-label { display: none; }
   .topbar { gap: 2px; }
 }
+
+/* Keep the default composer small. The crop and strength appear only with an image. */
+#supported-models { justify-content: center; gap: 6px; align-self: center; padding: 1px 4px; line-height: 1.5; }
+#supported-models .icon { width: 14px; height: 14px; color: var(--mint); }
+.model-support { color: var(--mint); font-size: 13px; }
+#compose { container-type: inline-size; max-height: calc(100dvh - var(--bar) - 94px); overflow-y: auto; scrollbar-width: thin; }
+#add-reference {
+  border: 1px solid #42484e; color: var(--mid); border-radius: 9px; flex: none;
+  font-size: 12px; gap: 6px; padding: 7px 10px; white-space: nowrap;
+}
+#add-reference:hover { color: var(--mint); background: var(--tint); border-color: #437366; }
+#add-reference .icon { width: 16px; height: 16px; }
+#summary-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#generate, #cancel, #char-count, kbd { flex: none; }
+#reference-stage {
+  display: flex; flex-direction: column; position: relative; flex: 1;
+  min-height: 166px; max-height: 760px; margin-block: auto;
+  background: #101315; border-radius: 18px; overflow: hidden; border: 1px solid var(--line);
+}
+#stage-crop {
+  display: block; width: 100%; height: 0; min-height: 0; flex: 1; object-fit: contain;
+  background: radial-gradient(#ffffff0d 1px, transparent 1px) 0 0 / 14px 14px;
+}
+#expand-reference {
+  position: absolute; z-index: 1; top: 12px; right: 12px; backdrop-filter: blur(8px);
+  color: white; background: #0b151ba6;
+}
+#expand-reference:hover, #preview-reference:hover span { background: #0b151bda; }
+.stage-caption {
+  display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; justify-content: space-between;
+  padding: 9px 15px; color: var(--mid); font-size: 12px; background: var(--side);
+}
+.stage-caption button { color: var(--mint); }
+#reference-strip {
+  display: grid; grid-template-columns: auto minmax(120px, 1fr) minmax(120px, .8fr) auto;
+  align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--edge); margin-bottom: 12px;
+}
+#preview-reference {
+  width: 92px; height: 64px; border-radius: 9px; overflow: hidden; background-color: var(--paper); position: relative;
+}
+#reference-preview { width: 100%; height: 100%; object-fit: contain; }
+#preview-reference span { position: absolute; bottom: 3px; right: 3px; background: #0a141888; padding: 4px; border-radius: 5px; }
+#preview-reference .icon { width: 13px; height: 13px; }
+.strength label, #strength-hint { display: flex; justify-content: space-between; gap: 4px; font-size: 13px; }
+#denoise-value { color: var(--mint); font-weight: 600; font-variant-numeric: tabular-nums; }
+#denoise { display: block; height: 24px; }
+#strength-hint { font-size: 11px; color: #aab2bb; }
+#reference-note { font-size: 12px; line-height: 1.5; color: #acb5bd; }
+#remove-reference { align-self: start; margin-top: -5px; }
+#reference-alert {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 10px;
+  color: #ffd094; font-size: 13px; padding-bottom: 8px;
+}
+#reference-alert button { color: var(--mint); text-decoration: underline; text-underline-offset: 3px; }
+#drop-guide {
+  position: absolute; inset: var(--bar) var(--pad) 20px; background: #122b27e6; backdrop-filter: blur(8px);
+  pointer-events: none; z-index: 3; justify-content: center; flex-direction: column; gap: 14px;
+  border: 2px dashed #74c8b2; border-radius: 20px; text-align: center; color: var(--mint); font-size: 16px;
+}
+#drop-guide .icon { height: 42px; width: 42px; }
+.actions .compare-reference { color: var(--mint); background: var(--tint); }
+.actions .compare-reference:hover { background: #2b4a43; }
+.actions .use-reference .icon { color: var(--mint); }
+@container (max-width: 640px) {
+  .compose-bar { gap: 8px; }
+  .compose-bar kbd { display: none; }
+  #reference-strip { gap: 12px; }
+  #preview-reference { width: 76px; }
+  #reference-note { font-size: 11px; }
+  .turn .actions .button:not(.compare-reference):not(.use-reference) {
+    width: 34px; height: 34px; padding: 0; font-size: 0; gap: 0;
+  }
+}
+@container (max-width: 480px) {
+  #reference-strip { gap: 6px 10px; grid-template-columns: auto minmax(0, 1fr) auto; padding-bottom: 8px; margin-bottom: 8px; }
+  #preview-reference { width: 60px; height: 60px; }
+  #reference-note { grid-row: 2; grid-column: 1 / -1; }
+  #strength-hint { font-size: 10px; }
+  .strength label { font-size: 12px; }
+  .compose-bar { gap: 6px; }
+  #add-reference { padding: 8px; }
+  #reference-label, #summary .icon { display: none; }
+  #summary { margin-left: 0; }
+  .turn .actions { gap: 2px; }
+  .turn .actions .button { width: 34px; height: 34px; font-size: 0; gap: 0; padding: 0; }
+}
+@media (max-width: 420px) {
+  #supported-models { font-size: 11px; gap: 4px; }
+  #supported-models > span:first-child { display: none; }
+  .stage-caption { font-size: 11px; padding: 7px 9px; gap: 4px; }
+  .stage-caption button { font-size: 11px; }
+}
+@media (max-height: 540px) {
+  #compose { padding-bottom: 8px; }
+  .topbar { min-height: 44px; }
+  #reference-note { display: none; }
+  #reference-strip { padding-bottom: 5px; margin-bottom: 5px; grid-template-columns: auto minmax(0, 1fr) auto; }
+  #prompt { height: 42px; }
+}
+
+/* Before and after share the same dimensions. A native range handles drag, touch and keyboard. */
+#comparison { width: fit-content; max-width: 96vw; }
+#comparison header { gap: 16px; padding: 10px 16px; font-size: 14px; }
+#comparison h2 { font-size: 15px; }
+#compare-frame {
+  position: relative; margin: auto; overflow: hidden; aspect-ratio: var(--ratio);
+  width: min(92vw, 1200px, calc(max(120px, 89dvh - 154px) * var(--ratio)));
+}
+#compare-frame img, #compare-frame canvas, #compare-frame input {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; user-select: none;
+}
+#compare-reference { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+#compare-line {
+  position: absolute; inset: 0 auto 0 var(--split); width: 2px;
+  background-color: white; box-shadow: 0 0 6px #0006; transform: translateX(-50%);
+}
+#compare-line span {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  background: #10191ee6; color: white; border: 1px solid white; padding: 9px; border-radius: 50%;
+}
+#compare-frame #compare-range { cursor: ew-resize; opacity: 0; touch-action: none; }
+#compare-frame:focus-within { outline: 2px solid var(--mint); outline-offset: -2px; }
+#compare-options { display: flex; padding: 12px 12px 0; gap: 6px; justify-content: center; }
+#compare-options button { min-width: 0; border-radius: 8px; font-size: 12px; padding: 6px 12px; justify-content: center; color: var(--mid); }
+#compare-options button:hover { background: var(--hover); }
+#compare-options button[aria-pressed=true] { background: var(--tint); color: var(--mint); }
+#compare-caption { color: var(--muted); font-size: 12px; padding: 10px 12px 14px; text-align: center; }

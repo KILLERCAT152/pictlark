@@ -22,12 +22,12 @@ MANIFEST = {
              "licenses/WebView2.txt", "licenses/WebView2-NOTICE.txt"],
     "pictlark": ["__init__.py", "catalog.py", "engine.py", "engine_worker.py", "httpd.py",
                  "i18n.py", "model_headers.py", "png_metadata.py", "probe.py", "profiles.py",
-                 "prompts.py", "studio.py", "translate.py", "translation_setup.py", "workflows.py"],
+                 "prompts.py", "reference.py", "studio.py", "translate.py", "translation_setup.py", "workflows.py"],
     "tests": ["model_fixtures.py", "test_catalog.py", "test_combinations.py", "test_engine.py",
               "test_png_metadata.py", "test_profiles.py", "test_prompts.py", "test_release.py", "test_studio.py",
-              "test_translation_setup.py", "test_workflows.py"],
+              "test_reference.py", "test_reference_workflows.py", "test_translation_setup.py", "test_workflows.py"],
     "tools": ["setup_chinese.py", "package.py"],
-    "web": ["app.js", "favicon.svg", "index.html", "style.css"],
+    "web": ["app.js", "reference.js", "favicon.svg", "index.html", "style.css"],
     "web/examples": ["cat.png", "catalog.json", "fox.png", "landscape.png"],
 }
 WELCOME = """PictLark | Local Image Studio
@@ -37,12 +37,15 @@ Choose Local settings and point to your existing ComfyUI folder, its Python 3.12
 and your SD 1.5 / SDXL checkpoint folder or a split model root (FLUX, Qwen-Image,
 Z-Image-Turbo). Supply your own AI dependencies and weights. For low VRAM,
 start with one 512 x 512 SD 1.5 image. Review the compatibility notes first.
+For image to image, drop a local picture into the studio and describe the result.
+Try 55% strength first. A lower value preserves more of the original.
 English instructions in 01-Source/README.md. The top bar switches languages.
 
 请完整解压到可写目录。双击 PictLark.exe 打开桌面版，或用 PictLark Web.cmd 打开网页版。
 点左下角的本机设置，选择已有的 ComfyUI、对应的 Python 3.12 或更高版本及模型目录。
 请自备 SD 1.5、SDXL 完整模型或 FLUX、Qwen-Image、Z-Image-Turbo 分离组件。
 请先查看兼容性说明。低显存电脑建议用 SD 1.5 从一张 512 x 512 的图片开始。
+想试图生图时，把本地图片拖进工作台，再描述想要的画面。重绘强度先用 55%，想更像原图就调低。
 中文说明在 01-Source/README.zh-CN.md。点击顶部的“中文”或“EN”即可切换语言。
 
 Keep 02-Runtime and 03-Output private. 请勿上传运行数据和个人作品。

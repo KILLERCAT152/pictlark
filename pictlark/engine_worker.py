@@ -41,25 +41,64 @@ def _private_writes(root):
     return guard
 
 
+def _read(fd, active):
+    retries = 0
+    while True:
+        try:
+            chunk = os.read(fd, 65536)
+        except BlockingIOError:
+            retries += 1
+            delay = 0 if retries <= 128 else 0.001
+            time.sleep(delay if active else 0.08)
+            continue
+        if not chunk:
+            raise EOFError
+        return chunk
+
+
+def _requests(fd):
+    """Parse headers separately from pixels; RGB bytes may include newlines."""
+    max_header = 128 * 1024
+    pending = bytearray()
+    while True:
+        while b"\n" not in pending:
+            if len(pending) > max_header:
+                raise ValueError("Oversized worker header")
+            pending.extend(_read(fd, bool(pending)))
+        line, _, pending = pending.partition(b"\n")
+        if len(line) > max_header:
+            raise ValueError("Oversized worker header")
+        job = json.loads(line)
+        if not isinstance(job, dict) or "reference" in job:
+            raise ValueError("Only binary reference data is supported")
+        if "denoise" in job:
+            width, height, strength = job.get("width"), job.get("height"), job["denoise"]
+            if (type(width) is not int or type(height) is not int or not 16 <= width <= 1536
+                    or not 16 <= height <= 1536 or width * height > 1024**2
+                    or type(strength) not in (float, int) or not 0.10 <= strength <= 1):
+                raise ValueError("Invalid reference frame")
+            size = width * height * 3
+            while len(pending) < size:
+                pending.extend(_read(fd, True))
+            # Only one render is in flight. Hand ownership of the buffer to
+            # torch.frombuffer without copying a complete frame.
+            if len(pending) == size:
+                job["reference"], pending = pending, bytearray()
+            else:
+                job["reference"], pending = pending[:size], pending[size:]
+        yield job
+        del job
+
+
 def _receive(jobs):
     # Closing the app's pipe also stops inference behind a Windows venv launcher.
     # Never block an fd lock while NumPy's Windows DLLs initialize.
     try:
         fd = sys.stdin.fileno()
         os.set_blocking(fd, False)
-        pending = bytearray()
-        while True:
-            try:
-                chunk = os.read(fd, 65536)
-            except BlockingIOError:
-                time.sleep(0.08)
-                continue
-            if not chunk:
-                return
-            pending.extend(chunk)
-            while b"\n" in pending:
-                line, _, pending = pending.partition(b"\n")
-                jobs.put(json.loads(line))
+        for job in _requests(fd):
+            jobs.put(job)
+            del job
     finally:
         os._exit(0)
 
@@ -111,6 +150,8 @@ def _run():
         with torch.inference_mode():
             while True:
                 job = jobs.get()
+                if "reference" in job and not hasattr(nodes, "VAEEncode"):
+                    raise workflows.MissingNodes("VAEEncode")
                 if workflow is None or workflow.key != workflows.model_key(job):
                     progress(8, "正在加载本地模型")
                     if workflow is not None:
@@ -119,10 +160,19 @@ def _run():
                         gc.collect()
                     workflow = workflows.Workflow(job, nodes, comfy.sd, comfy.utils)
 
+                latent = None
+                if "reference" in job:
+                    progress(11, "正在编码参考图")
+                    rgb = torch.frombuffer(job.pop("reference"), dtype=torch.uint8)
+                    pixels = rgb.reshape(1, job["height"], job["width"], 3).float().div_(255)
+                    del rgb
+                    latent = workflow.encode_reference(job, pixels)
+                    del pixels
                 progress(14, "正在理解提示词")
                 comfy.utils.set_progress_bar_global_hook(step)
                 try:
-                    samples = workflow.sample(job)
+                    samples = workflow.sample(job, latent)
+                    del latent
                 finally:
                     comfy.utils.set_progress_bar_global_hook(None)
                 progress(94, "正在解码图像")
@@ -139,6 +189,8 @@ def _run():
             send(error="missing_nodes")
         elif isinstance(exc, MemoryError) or "out of memory" in str(exc).lower():
             send(error="out of memory")
+        elif isinstance(exc, workflows.ReferenceEncodingError):
+            send(error="reference_encoding")
         else:
             send(error="generation_failed")
         os._exit(1)

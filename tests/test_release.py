@@ -19,6 +19,10 @@ class ReleaseTests(unittest.TestCase):
         for part in ("pictlark", "tests", "tools"):
             for path in (ROOT / part).glob("*.py"):
                 self.assertIn(path.relative_to(ROOT).as_posix(), files)
+        for part in ("web", "docs"):
+            for path in (ROOT / part).rglob("*"):
+                if path.is_file() and path.suffix.lower() in {".js", ".html", ".css", ".svg", ".png", ".json", ".md"}:
+                    self.assertIn(path.relative_to(ROOT).as_posix(), files)
         for name in ("EXCEPTION", "LICENSE", "THIRD_PARTY_NOTICES.md", ".github/workflows/ci.yml"):
             self.assertIn(name, files)
         for file in files:

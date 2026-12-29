@@ -1,4 +1,4 @@
-"""ComfyUI built-ins for text-to-image, imported only inside the selected workflow."""
+"""ComfyUI built-ins for text and image inputs, loaded only for the chosen workflow."""
 
 from importlib import import_module
 
@@ -7,6 +7,10 @@ from .profiles import PROFILES
 
 class MissingNodes(RuntimeError):
     """The selected workflow needs a newer ComfyUI installation."""
+
+
+class ReferenceEncodingError(RuntimeError):
+    """A reference could not be encoded into the selected model's latent format."""
 
 
 def _builtin(module, name):
@@ -111,23 +115,50 @@ class Workflow:
             return _outputs(self.sdxl(self.clip, width, height, 0, 0, width, height, text, text))[0]
         return self.nodes.CLIPTextEncode().encode(self.clip, text)[0]
 
-    def _inputs(self, job):
+    def encode_reference(self, job, pixels):
+        """Encode the input as the sampler's starting latent, not as a vision prompt."""
+        width, height = job["width"], job["height"]
+        if self.arch.startswith("flux2_"):
+            shape = (1, 128, height // 16, width // 16)
+        elif self.arch == "qwen_image_21_turbo":
+            shape = (1, 64, height // 16, width // 16)
+        elif self.arch == "qwen_image":
+            # Qwen-Image uses a Wan 2.1 VAE with a single temporal frame.
+            shape = (1, 16, 1, height // 8, width // 8)
+        else:
+            channels = 16 if self.profile["roles"] else 4
+            shape = (1, channels, height // 8, width // 8)
+        try:
+            latent = self.nodes.VAEEncode().encode(self.vae, pixels)[0]
+            if tuple(latent["samples"].shape) != shape:
+                raise ValueError("Unexpected encoded latent shape")
+            return latent
+        except Exception as exc:
+            if isinstance(exc, MemoryError) or "out of memory" in str(exc).lower():
+                raise
+            raise ReferenceEncodingError("VAEEncode") from exc
+
+    def _inputs(self, job, latent=None):
         width, height = job["width"], job["height"]
         if self.arch == "qwen_image_21_turbo":
             # Without a reference image the built-in always returns a square.
             # Keep its dtype and device for native 64-channel, 16x rectangles.
-            pos, neg, latent = _outputs(self.qwen21(
+            pos, neg, empty = _outputs(self.qwen21(
                 self.clip, job["prompt"], job["negative"], vae=self.vae, resolution=1024
             ))
+            if latent is not None:
+                return pos, neg, latent
+            latent = empty
             if width != 1024 or height != 1024:
                 shape = (1, 64, height // 16, width // 16)
                 latent = dict(latent, samples=latent["samples"].new_zeros(shape))
             return pos, neg, latent
 
-        if self.profile["roles"]:
-            latent = _outputs(self.empty(width, height, 1))[0]
-        else:
-            latent = self.nodes.EmptyLatentImage().generate(width, height)[0]
+        if latent is None:
+            if self.profile["roles"]:
+                latent = _outputs(self.empty(width, height, 1))[0]
+            else:
+                latent = self.nodes.EmptyLatentImage().generate(width, height)[0]
         pos = self._encode(job["prompt"], width, height)
         if self.profile["guidance"] is not None:
             pos = _outputs(self.guidance(pos, job["guidance"]))[0]
@@ -139,10 +170,19 @@ class Workflow:
             neg = self._encode(job["negative"], width, height)
         return pos, neg, latent
 
-    def sample(self, job):
-        pos, neg, latent = self._inputs(job)
+    def sample(self, job, latent=None):
+        denoise = job.get("denoise")
+        if (latent is None) != (denoise is None):
+            raise ReferenceEncodingError("Reference and denoise must be supplied together")
+        pos, neg, latent = self._inputs(job, latent)
         if self.arch.startswith("flux2_"):
-            sigmas = _outputs(self.schedule(job["steps"], job["width"], job["height"]))[0]
+            # Match KSampler.set_steps: trim a longer schedule rather than
+            # reducing the number of actual sampling steps for low strengths.
+            steps = job["steps"]
+            total = int(steps / denoise) if denoise is not None else steps
+            sigmas = _outputs(self.schedule(total, job["width"], job["height"]))[0]
+            if total > steps:
+                sigmas = sigmas[-(steps + 1):]
             sampler = _outputs(self.sampler(self.profile["sampler"]))[0]
             noise = _outputs(self.noise(job["seed"]))[0]
             if self.arch == "flux2_dev":
@@ -150,7 +190,8 @@ class Workflow:
             else:
                 guider = _outputs(self.guider(self.model, pos, neg, job["cfg"]))[0]
             return _outputs(self.advanced(noise, guider, sampler, sigmas, latent))[0]
+        options = {"denoise": denoise} if denoise is not None else {}
         return self.nodes.common_ksampler(
             self.model, job["seed"], job["steps"], job["cfg"],
-            self.profile["sampler"], self.profile["scheduler"], pos, neg, latent
+            self.profile["sampler"], self.profile["scheduler"], pos, neg, latent, **options
         )[0]

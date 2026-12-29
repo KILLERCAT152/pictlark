@@ -42,6 +42,7 @@
     <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6m-6-6h10a7 7 0 0 1 7 7v1"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M10 10l8-8 4 4-8 8-5 1Z"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><path d="M12 2v20M8 5H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4M16 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M8 10l-2 2 2 2m8-4 2 2-2 2"/></symbol>
   </svg>
 
   <div id="shell">
@@ -79,7 +80,7 @@
       </header>
 
       <section id="welcome" class="scroll" aria-label="灵感示例">
-        <div class="content inspiration">
+        <div id="inspiration" class="content inspiration">
           <article id="hero">
             <img id="cover" alt="">
             <div class="hero-top">
@@ -92,7 +93,13 @@
             </div>
           </article>
           <div id="suggestions"></div>
+          <button class="link" id="supported-models" title="配置图片模型"><span>支持</span> SDXL · FLUX · Qwen-Image · Z-Image · SD 1.5 <span data-icon="arrow"></span></button>
         </div>
+        <article id="reference-stage" class="content" aria-label="参考图裁切预览" hidden>
+          <button id="expand-reference" class="icon-button" data-icon="expand" aria-label="放大参考图"></button>
+          <canvas id="stage-crop" width="0" height="0" role="img" aria-label="参考图裁切预览"></canvas>
+          <div class="stage-caption"><span id="crop-hint"></span><button id="crop-ratio" class="link">调整比例</button></div>
+        </article>
       </section>
 
       <section id="timeline" class="scroll" aria-label="创作记录" hidden>
@@ -110,7 +117,7 @@
 
       <div id="compose" class="content">
         <div id="context" class="context" hidden>
-          <span id="context-label" data-icon="reply">在选定的描述上添加细节，原图不变</span>
+          <span id="context-label" data-icon="reply">仅续写选中的提示词，不使用原图</span>
           <button id="disconnect">独立生成</button>
         </div>
         <p id="dictionary-hint" role="status" hidden>当前为简易词典模式，部分中文细节未识别，可改用英文关键词或启用离线翻译</p>
@@ -123,16 +130,39 @@
           <progress id="progress" max="100" aria-label="生成进度"></progress>
         </div>
         <div class="composer">
+          <input type="file" id="reference-file" accept="image/png,image/jpeg,image/webp" hidden>
+          <div id="reference-strip" hidden>
+            <button id="preview-reference" aria-label="放大参考图" title="放大参考图">
+              <canvas id="reference-preview" width="0" height="0"></canvas>
+              <span data-icon="expand"></span>
+            </button>
+            <div class="strength">
+              <label for="denoise">
+                <span>重绘强度</span><output id="denoise-value" for="denoise">55%</output>
+              </label>
+              <input id="denoise" type="range" min="0.1" max="1" step="0.05" value="0.55" aria-describedby="strength-hint">
+              <small id="strength-hint"><span>保留更多原图</span><span>更多变化</span></small>
+            </div>
+            <small id="reference-note">仅在本窗口使用，参考图不会存入作品库。</small>
+            <button id="remove-reference" class="icon-button" data-icon="close" aria-label="移除参考图" title="移除参考图"></button>
+          </div>
+          <div id="reference-alert" hidden>
+            <span id="reference-warning" role="status"></span>
+            <button id="text-only" class="link" hidden>改用文生图</button>
+            <button id="reference-model" class="link" hidden>选择模型</button>
+          </div>
           <textarea id="prompt" rows="2" maxlength="1000" aria-label="描述想要的画面" placeholder="描述你想生成的画面，试试用中文输入…"></textarea>
           <div class="compose-bar">
+            <button id="add-reference" data-icon="image" aria-label="添加参考图" title="选择、拖入或粘贴本地图片"><span id="reference-label">参考图</span></button>
             <button id="summary" data-icon="sliders" title="编辑生成参数"><span id="summary-text"></span></button>
             <span id="char-count" hidden></span>
             <kbd>Ctrl + Enter</kbd>
-            <button class="button primary" id="generate" data-icon="spark" disabled>生成图片</button>
+            <button class="button primary" id="generate" data-icon="spark" disabled><span id="generate-label">生成图片</span></button>
             <button class="button" id="cancel" data-icon="stop" hidden>取消生成</button>
           </div>
         </div>
       </div>
+      <div id="drop-guide" data-icon="image" hidden>松开鼠标，将图片用作参考图</div>
       <div id="toast" role="status" hidden></div>
     </main>
 
@@ -239,12 +269,13 @@
           <div class="path"><input type="text" id="python_exe" placeholder="用于运行 ComfyUI 的 python.exe"><button type="button" class="button" data-picker="python_exe">浏览</button></div>
         </div>
         <div>
-          <label for="output_dir" class="label">原图保存目录</label>
+          <label for="output_dir" class="label">成图保存目录</label>
           <div class="path"><input type="text" id="output_dir"><button type="button" class="button" data-picker="output_dir">浏览</button></div>
         </div>
         <button type="button" class="jump" id="open-models"><span data-icon="layers">配置图片模型</span><span data-icon="arrow"></span></button>
       </div>
       <div id="models-page" role="tabpanel" aria-labelledby="models-tab" class="dialog-body scroll fields" hidden>
+        <p class="model-support">SDXL · FLUX.1 / FLUX.2 · Qwen-Image · Z-Image-Turbo · SD 1.5</p>
         <div>
           <label for="checkpoint_dirs" class="label">单文件模型目录<small>每行一个文件夹</small></label>
           <div class="path"><textarea id="checkpoint_dirs" rows="2" placeholder="SD 1.5 / SDXL · checkpoints"></textarea><button type="button" class="button" data-picker="checkpoint_dirs">添加</button></div>
@@ -358,9 +389,27 @@
       <div id="full-actions" class="actions"></div>
     </div>
   </dialog>
+  <dialog id="comparison" aria-labelledby="compare-title">
+    <header>
+      <h2 id="compare-title">对比</h2>
+      <button type="button" class="icon-button dismiss" data-icon="close" aria-label="关闭预览"></button>
+    </header>
+    <div id="compare-frame">
+      <img id="compare-result" alt="">
+      <canvas id="compare-reference" width="0" height="0" role="img" aria-label="参考图裁切预览"></canvas>
+      <div id="compare-line" aria-hidden="true"><span data-icon="compare"></span></div>
+      <input type="range" id="compare-range" aria-label="调整参考图和成图的分界线" min="0" max="100" value="50">
+    </div>
+    <div id="compare-options">
+      <button id="show-before">参考图</button>
+      <button id="show-split">左右对比</button>
+      <button id="show-after">生成结果</button>
+    </div>
+    <p id="compare-caption"></p>
+  </dialog>
   <dialog id="confirmation" aria-labelledby="confirm-title">
     <header><h2 id="confirm-title">从历史中移除这张作品？</h2></header>
-    <div class="dialog-body">作品库和最近创作会同步更新，电脑上的原图会保留。</div>
+    <div class="dialog-body">作品库和最近创作会同步更新，电脑上的成图文件会保留。</div>
     <p id="remove-error" class="dialog-error" role="alert" hidden></p>
     <footer><button class="button dismiss">取消</button><button class="button danger" id="remove">确认移除</button></footer>
   </dialog>

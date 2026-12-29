@@ -1,5 +1,7 @@
 'use strict';
 
+import {Reference, storedImage} from './reference.js';
+
 // Translate only the fixed interface. Prompts and filenames always stay as entered.
 const english = {
   'PictLark · 本地创作': 'PictLark · Local Studio',
@@ -10,10 +12,20 @@ const english = {
   '正在连接':'Connecting', '切换生成参数':'Toggle controls', '灵感示例':'Inspiration',
   '放大示例':'Preview example', '正在加载示例…':'Loading examples…', '使用示例':'Use example',
   '创作记录':'Creation history','返回创作':'Back','全部作品':'All images','收藏':'Favorites',
-  '在选定的描述上添加细节，原图不变':'Adds to the selected prompt. The original image stays unchanged.',
+  '仅续写选中的提示词，不使用原图':'Continue the selected prompt without using its image.',
   '独立生成':'Start fresh', '隐藏提示':'Dismiss', '生成进度':'Generation progress',
   '描述想要的画面':'Image prompt', '描述你想生成的画面，试试用中文输入…':'Describe the image you want to create…',
   '编辑生成参数':'Edit generation settings', '生成图片':'Generate', '取消生成':'Cancel',
+  '支持':'Supports', '参考图':'Reference', '添加参考图':'Add a reference image',
+  '选择、拖入或粘贴本地图片':'Choose, drop or paste a local image',
+  '松开鼠标，将图片用作参考图':'Drop to use as a reference',
+  '移除参考图':'Remove reference', '放大参考图':'Enlarge reference',
+  '参考图裁切预览':'Reference crop preview', '调整比例':'Change ratio',
+  '仅在本窗口使用，参考图不会存入作品库。':'Only in this window. The reference stays out of the library.',
+  '重绘强度':'Strength', '保留更多原图':'Keep more', '更多变化':'Change more',
+  '改用文生图':'Use text only', '选择模型':'Choose a model',
+  '对比':'Compare', '左右对比':'Split view', '生成结果':'Result',
+  '调整参考图和成图的分界线':'Move the divider between the reference and result',
   '生成参数':'Generation settings', '恢复默认参数':'Reset to defaults', '收起生成参数':'Close controls',
   '本地模型':'Local model', '管理模型':'Manage models', '正在读取模型…':'Loading models…', '画面风格':'Style', '默认':'Default',
   '可用内存或显存可能不足，生成时系统可能卡顿。':'Free RAM or VRAM may be too low. Generating could freeze your computer.',
@@ -50,12 +62,12 @@ const english = {
   '仅用本地文件':'Use local files only', '一键配置…':'Set up…',
   '翻译配置完成后立即生效。其他设置需要另行保存。':'Translation is available immediately after setup. Save other settings separately.',
   '翻译配置进度':'Translation setup progress',
-  '原图保存目录':'Output folder', '默认模型':'Default model',
+  '成图保存目录':'Output folder', '默认模型':'Default model',
   '测试环境':'Test environment',
   '当前为简易词典模式，部分中文细节未识别，可改用英文关键词或启用离线翻译':'The built-in dictionary missed some Chinese details. Try English keywords or enable offline translation.',
   '取消':'Cancel', '保存设置':'Save settings', '图片预览':'Image preview', '关闭预览':'Close preview',
   '从历史中移除这张作品？':'Remove this image from history?',
-  '作品库和最近创作会同步更新，电脑上的原图会保留。':'This removes the image from your library and recent creations. The original stays on disk.',
+  '作品库和最近创作会同步更新，电脑上的成图文件会保留。':'This removes the image from your library and recent creations. The generated PNG stays on disk.',
   '确认移除':'Remove'
 };
 const $ = id => document.getElementById(id);
@@ -146,9 +158,12 @@ let sizes = exampleSizes, qualityPreference = true;
 const styles = {none:['默认','Default'], photo:['摄影','Photo'], anime:['动漫','Anime'], cinematic:['电影','Film'],
   illustration:['插画','Illustration'], oil:['油画','Oil'], '3d':['3D','3D']};
 let style = 'none', ratio = '1:1', count = 1;
-let status = null, historyItems = [], current = null, library = false, favorites = false;
+let status = null, historyItems = [], current = null, library = false, favorites = false, disconnected = false;
 let parent = null, pendingRemoval = null, job = null, submitting = false;
 let missingModel = '';
+const reference = new Reference($('reference-preview'));
+let needsReference = false;
+const imageMode = () => !!reference.source || needsReference;
 const isRunning = j => j && ['queued','running'].includes(j.status);
 const selectedModel = () => status?.models.find(m => m.id === $('model').value);
 const profile = (model = selectedModel()) => status?.profiles?.[model?.architecture] || fallback;
@@ -192,6 +207,7 @@ function sync() {
   text('resolution', sizes[ratio].join(' × '));
   text('summary-text', [ratio, t(count+' 张',count+(count === 1?' image':' images')), t(...styles[style])].join('  ·  '));
   for (const field of sliders) $(field+'-value').value = $(field).value;
+  updateReference();
 }
 function qualityHint() {
   const p = profile();
@@ -256,6 +272,9 @@ function defaultModel() {
 click('none', () => { style = 'none'; sync(); });
 click('defaults', () => {
   parameters({model:missingModel || $('model').value});
+  $('denoise').value = '0.55';
+  if (reference.source) ratio = reference.closest(sizes);
+  sync();
   if (missingModel) return missingWarning();
   toast(t('已恢复默认参数','Defaults restored'));
 });
@@ -334,6 +353,217 @@ function picture(item, lazy = true) {
   image.src = imageURL(item);
   return image;
 }
+
+// The submitted image is exactly the crop shown in the composer. A reference
+// replaces prompt continuation. No source path or thumbnail goes into history.
+const strength = value => Math.round(Number(value)*100) + '%';
+const imageUnsupported = () => !!(imageMode() && selectedModel() && !profile().img2img);
+function updateGenerate() {
+  $('generate').disabled = submitting || !status || disconnected || setupRunning || setupStarting ||
+    reference.pending || needsReference || imageUnsupported();
+}
+function updateStrength() {
+  $('denoise-value').value = strength($('denoise').value);
+  $('denoise').setAttribute('aria-valuetext', $('denoise-value').value);
+}
+function updateReference() {
+  const active = !!reference.source;
+  const stage = active && !$('welcome').hidden;
+  const unsupported = imageUnsupported();
+  show('reference-strip',active);
+  show('inspiration',!active);
+  show('reference-stage',stage);
+  $('welcome').setAttribute('aria-label', active ? t('参考图裁切预览','Reference crop preview') : t('灵感示例','Inspiration'));
+  if (!stage && $('stage-crop').width) $('stage-crop').width = $('stage-crop').height = 0;
+  show('text-only',needsReference && !reference.pending);
+  show('reference-model',unsupported && !reference.pending);
+  show('reference-alert',reference.pending || needsReference || unsupported);
+  text('reference-warning',reference.pending
+    ? t('正在读取本地图片…','Reading local image…')
+    : needsReference
+      ? t('历史记录不含原参考图，请重新添加。','The original reference was not saved. Add it again to redraw.')
+      : unsupported ? t('当前模型不支持图生图，请切换模型或移除参考图。','Choose a model that supports image-to-image or remove the reference.') : '');
+  $('add-reference').setAttribute('aria-label',active
+    ? t('更换参考图','Replace reference image') : t('添加参考图','Add a reference image'));
+  text('reference-label',active ? t('更换','Replace') : t('参考图','Reference'));
+  text('generate-label',imageMode() ? t('重绘图片','Redraw') : t('生成图片','Generate'));
+  updateGenerate();
+  if (!active) return;
+  const [width,height] = sizes[ratio];
+  const thumb = $('reference-preview'), canvas = $('stage-crop');
+  const repaint = thumb.width !== width || thumb.height !== height;
+  reference.resize(width,height);
+  if (stage && (repaint || canvas.width !== width || canvas.height !== height)) {
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').drawImage(thumb,0,0);
+  }
+  const cropped = reference.source.width*height !== reference.source.height*width;
+  const crop = cropped ? t('居中裁切','Center crop') : t('完整画面','Full frame');
+  const detail = crop+' · '+width+' × '+height;
+  text('crop-hint',t('参考图 · ','Reference · ')+detail);
+  $('preview-reference').title = detail+' · '+t('放大参考图','Enlarge reference');
+  updateStrength();
+}
+function clearReference() {
+  ++compareRequest;
+  reference.clear();
+  needsReference = false;
+  $('stage-crop').width = $('stage-crop').height = 0;
+  $('denoise').value = '0.55';
+}
+function textOnly() {
+  clearReference();
+  context();
+  render(true);
+  error('');
+  $('prompt').focus();
+  checkPrompt();
+}
+async function readReference(getFile, item) {
+  if (submitting) return;
+  if ($('viewer').open) $('viewer').close();
+  const loading = reference.load(getFile);
+  updateReference();
+  try {
+    if (!await loading) return;
+    // Reusing settings from a previous job should restore the chosen strength
+    // and framing. Fresh imports instead match the best available aspect ratio.
+    if (!needsReference) {
+      ratio = reference.closest(sizes);
+      $('denoise').value = '0.55';
+    }
+    needsReference = false;
+    if (item && library) {
+      library = false;
+      current = item.session;
+    }
+    context();
+    if (item && !$('prompt').value.trim()) {
+      draft(item.parent_id ? item.description || item.prompt : item.prompt);
+    }
+    error('');
+    sync();
+    render(true);
+    checkPrompt();
+    if (!document.querySelector('dialog[open]')) $('prompt').focus();
+    if (missingModel) missingWarning();
+    else toast(t('已添加参考图','Reference added')+' · '+ratio);
+  } catch (err) {
+    const message = err.message === 'size'
+      ? t('图片过大。请选择 24 MiB、2400 万像素以内且单边不超过 8192 的图片。',
+          'Choose an image up to 24 MiB, 24 megapixels and 8192 pixels per side.')
+      : err.message === 'missing'
+        ? t('无法读取图片，请确认文件还在。','Cannot load this image. Check that the file still exists.')
+        : t('图片读取失败，请选择有效的 PNG、JPEG 或 WebP。','Choose a valid PNG, JPEG or WebP image.');
+    error(message+(reference.source ? t('已保留之前的参考图。',' The previous reference is still selected.') : ''));
+  } finally { updateReference(); }
+}
+function chooseReference(files) {
+  if (files.length !== 1) {
+    error(t('每次请选择一张本地图片。','Choose one local image at a time.'));
+    return;
+  }
+  const file = files[0];
+  readReference(() => file);
+}
+click('add-reference',() => $('reference-file').click());
+$('reference-file').addEventListener('change',e => {
+  if (e.target.files.length) chooseReference(e.target.files);
+  e.target.value = '';
+});
+click('remove-reference',textOnly);
+click('text-only',textOnly);
+click('reference-model',() => { panel('options',true); $('model').focus(); });
+click('crop-ratio',() => {
+  panel('options',true);
+  $('ratios').querySelector('[aria-pressed=true]')?.focus();
+});
+$('denoise').addEventListener('input',updateStrength);
+
+const canImport = () => !library && !submitting && !$('studio').inert && !document.querySelector('dialog[open]');
+const hasFiles = transfer => transfer?.types.includes('Files');
+document.addEventListener('paste',e => {
+  if (!hasFiles(e.clipboardData) || !canImport()) return;
+  e.preventDefault();
+  chooseReference(e.clipboardData.files);
+});
+document.addEventListener('dragover',e => {
+  const files = hasFiles(e.dataTransfer);
+  if (!files && !e.dataTransfer.types.includes('text/uri-list')) return;
+  e.preventDefault();
+  const ready = files && canImport();
+  e.dataTransfer.dropEffect = ready ? 'copy' : 'none';
+  show('drop-guide',ready);
+});
+document.addEventListener('dragleave',e => {
+  if (!e.relatedTarget) show('drop-guide',false);
+});
+document.addEventListener('dragend',() => show('drop-guide',false));
+document.addEventListener('drop',e => {
+  e.preventDefault();
+  show('drop-guide',false);
+  if (!canImport()) return;
+  if (hasFiles(e.dataTransfer)) chooseReference(e.dataTransfer.files);
+  else if (e.dataTransfer.types.includes('text/uri-list'))
+    error(t('请拖入本地图片文件，不能使用图片网址。','Drop a local file. Image URLs are not supported.'));
+});
+
+// The divider reveals the input crop over the generated image. Never use
+// whatever happens to be in the current preview for a different job.
+let compareRequest = 0;
+function reveal(percent) {
+  $('compare-range').value = percent;
+  $('compare-range').setAttribute('aria-valuetext',t('参考图 ','Reference ')+percent+'%');
+  $('compare-frame').style.setProperty('--split',percent+'%');
+  show('compare-line',percent > 0 && percent < 100);
+  for (const [id,n] of [['show-before',100],['show-split',50],['show-after',0]]) pressed($(id),percent === n);
+}
+async function compare(item) {
+  const n = ++compareRequest;
+  if (!reference.source || (item && !reference.matches(item))) return;
+  const [width,height] = item ? [item.width,item.height] : sizes[ratio];
+  const result = $('compare-result');
+  if (item) {
+    result.src = imageURL(item);
+    result.alt = item.prompt;
+    try { await result.decode(); }
+    catch {
+      if (n === compareRequest) {
+        $('viewer').close();
+        error(t('无法加载生成结果，请确认成图文件还在。','Cannot load the result. Check that it still exists.'));
+      }
+      return;
+    }
+    if (n !== compareRequest || !reference.matches(item)) return;
+    if (result.naturalWidth !== width || result.naturalHeight !== height) {
+      $('viewer').close();
+      return error(t('图片尺寸与记录不一致，无法对比。','The file dimensions do not match this result.'));
+    }
+  }
+  reference.paint($('compare-reference'),width,height);
+  $('compare-frame').style.setProperty('--ratio',String(width / height));
+  for (const id of ['compare-result','compare-options','compare-line','compare-range']) show(id,!!item);
+  text('compare-title',item ? t('参考图与生成结果','Reference and result') : t('参考图预览','Reference preview'));
+  text('compare-caption',item
+    ? t('拖动分界线对比 · 重绘强度 ','Drag to compare · Strength ')+strength(item.denoise)+' · '+width+' × '+height
+    : $('crop-hint').textContent);
+  reveal(item ? 50 : 100);
+  $('comparison').showModal();
+  if (item) $('compare-range').focus();
+}
+$('comparison').addEventListener('close',() => {
+  ++compareRequest;
+  $('compare-result').removeAttribute('src');
+  $('compare-reference').width = $('compare-reference').height = 0;
+});
+$('compare-range').addEventListener('input',e => reveal(Number(e.target.value)));
+click('show-before',() => reveal(100));
+click('show-after',() => reveal(0));
+click('show-split',() => reveal(50));
+click('preview-reference',() => compare());
+click('expand-reference',() => compare());
+
 let featured;
 async function examples() {
   const locale = language;
@@ -393,23 +623,34 @@ function lengthHint() {
 }
 $('prompt').addEventListener('input', lengthHint);
 function context(item = null) {
+  if (imageMode()) item = null;
   parent = item;
   show('context', !!item && !library);
   $('context-label').title = item?.prompt || '';
-  $('prompt').placeholder = item
+  $('prompt').placeholder = imageMode()
+    ? t('描述重绘后的画面，例如清晨的山谷，水彩风格…','Describe the result, e.g. a valley at dawn in watercolor…')
+    : item
     ? t('继续描述想添加的细节，例如远处多一座灯塔…','Add more detail, e.g. a lighthouse in the distance…')
     : t('描述你想生成的画面，试试用中文输入…','Describe the image you want to create…');
 }
 click('disconnect', () => { context(); $('prompt').focus(); });
 function reuse(item) {
   $('viewer').close();
-  if (library) openSession(item.session);
+  const known = reference.matches(item);
+  if (!known) clearReference();
+  if (library) {
+    current = item.session;
+    library = false;
+  }
+  needsReference = item.mode === 'img2img' && !known;
+  if (item.mode === 'img2img') $('denoise').value = item.denoise ?? 0.55;
   // A follow-up stores only its extra detail in prompt. Keep the original context
   // when possible, or use its full description if the earlier record is gone.
   const base = item.parent_id && historyItems.find(x => x.id === item.parent_id && x.session === current);
   context(base || null);
   draft(item.parent_id && !base ? (item.description || item.prompt) : item.prompt);
   const missing = parameters(item);
+  render(true);
   checkPrompt();
   $('prompt').focus();
   if (missingModel) missingWarning();
@@ -418,11 +659,13 @@ function reuse(item) {
     error(t('原记录已移除，请核对完整描述。','Earlier record removed. Check the full prompt before generating.'));
   } else {
     error('');
-    toast(t('已填入提示词和参数，可直接修改。','Prompt and settings loaded. Edit them as you like.'));
+    if (!needsReference) toast(t('已填入提示词和参数，可直接修改。','Prompt and settings loaded. Edit them as you like.'));
   }
 }
 function openSession(id = null) {
   closeDrawers();
+  show('toast',false);
+  clearReference();
   library = false;
   current = id;
   const last = id && historyItems.find(x => x.session === id);
@@ -437,6 +680,7 @@ function openSession(id = null) {
 click('new', () => { openSession(); $('prompt').focus(); });
 click('library', () => {
   closeDrawers();
+  show('toast',false);
   library = true;
   favorites = false;
   render();
@@ -464,7 +708,7 @@ function renderSessions() {
   $('sessions').replaceChildren(...children);
 }
 function artwork(item) {
-  const el = button(t('查看原图','View image'), '', () => view(item), 'art');
+  const el = button(t('查看成图','View image'), '', () => view(item), 'art');
   const image = picture(item);
   image.width = item.width;
   image.height = item.height;
@@ -496,8 +740,21 @@ function caption(item) {
   const modelName = item.model_name || item.model || status?.models.find(m => m.kind === item.kind && m.architecture === 'sd15')?.name;
   const family = status?.profiles?.[item.architecture || 'sd15']?.label;
   return [modelName, family !== modelName && family, item.width+' × '+item.height, t(...(styles[item.style] || styles.none)),
+    item.mode === 'img2img' && t('重绘 ','Redraw ')+strength(item.denoise),
     item.duration == null ? null : Number(item.duration).toFixed(1) + t(' 秒',' s')].filter(Boolean).join('  ·  ');
 }
+// Anchor a newly completed image and its actions when the window, language or
+// composer height changes. Leave the scroll position alone when reading older turns.
+const timeline = $('timeline');
+let pinned = true;
+timeline.addEventListener('scroll',() => {
+  if (timeline.clientHeight) pinned = timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop < 5;
+},{passive:true});
+const timelineLayout = new ResizeObserver(() => {
+  if (pinned && timeline.clientHeight) timeline.scrollTop = timeline.scrollHeight;
+});
+timelineLayout.observe(timeline);
+timelineLayout.observe($('thread'));
 function render(scroll = false) {
   renderSessions();
   const items = current ? historyItems.filter(x => x.session === current).reverse() : [];
@@ -506,9 +763,11 @@ function render(scroll = false) {
   show('timeline',!library && !creating);
   show('gallery',library);
   show('compose',!library);
+  updateReference();
   if (library) $('library').setAttribute('aria-current','page');
   else $('library').removeAttribute('aria-current');
-  text('page-title',library ? t('作品库','Library') : items[0]?.prompt || t('创作空间','Studio'));
+  text('page-title',library ? t('作品库','Library') : items[0]?.prompt ||
+    (imageMode() ? t('图生图','Image to image') : t('创作空间','Studio')));
   if (library) return renderWorks();
   context(parent);
   const thread = $('thread');
@@ -522,7 +781,8 @@ function render(scroll = false) {
     thread.append(turn);
   }
   // Keep the latest result and its actions visible even after a long first prompt.
-  if (scroll) $('timeline').scrollTop = $('timeline').scrollHeight;
+  if (scroll) pinned = true;
+  if (pinned) timeline.scrollTop = timeline.scrollHeight;
 }
 let historyVersion = 0;
 async function loadHistory(scroll = false, follow = false) {
@@ -531,7 +791,10 @@ async function loadHistory(scroll = false, follow = false) {
     const reply = await api('history');
     if (n !== historyVersion) return;
     historyItems = reply.items;
-    if (follow && current) context(historyItems.find(x => x.session === current));
+    if (follow && current && !imageMode()) {
+      const last = historyItems.find(x => x.session === current);
+      context(last?.mode === 'img2img' ? null : last);
+    }
     if (parent && !historyItems.some(x => x.id === parent.id)) context();
     render(scroll);
   } catch (e) { error(e.message); }
@@ -574,13 +837,20 @@ click('remove',async () => {
     if (current === pendingRemoval.session && !historyItems.some(x => x.session === current && x.id !== pendingRemoval.id)) current = null;
     pendingRemoval = null;
     await loadHistory();
-    toast(t('已移除记录，原图已保留。','History updated. The original remains on disk.'));
+    toast(t('已移除记录，成图文件已保留。','History updated. The generated PNG remains on disk.'));
   } catch (e) { text('remove-error',e.message); show('remove-error',true); }
   finally { $('remove').disabled = false; }
 });
+function referenceButton(item, compact = false) {
+  const label = t('用作参考图','Use as reference');
+  const control = button(label,'image',() => readReference(() => storedImage(item.url),item),
+    compact ? 'icon-button' : 'button');
+  control.classList.add('use-reference');
+  return control;
+}
 function actions(item, compact = false) {
   const row = dom('div','actions');
-  const saveLabel = t('保存原图','Download');
+  const saveLabel = t('下载成图','Download');
   const save = dom('a',compact?'icon-button':'button',compact?'':saveLabel);
   save.prepend(icon('save'));
   save.href = imageURL(item);
@@ -591,7 +861,13 @@ function actions(item, compact = false) {
   heart.classList.add('favorite');
   heart.dataset.id = item.id;
   setHeart(heart,item);
-  row.append(save,button(t('复用参数','Reuse'),'edit',() => reuse(item),compact?'icon-button':'button'),
+  if (!compact && reference.matches(item)) {
+    const control = button(t('对比','Compare'),'compare',() => compare(item),'button');
+    control.classList.add('compare-reference');
+    row.append(control);
+  }
+  row.append(referenceButton(item,compact),save,
+    button(t('复用参数','Reuse'),'edit',() => reuse(item),compact?'icon-button':'button'),
     button(t('继续描述','Continue prompt'),'reply',() => {
       $('viewer').close();
       openSession(item.session);
@@ -624,12 +900,15 @@ function view(item, sample = false) {
   if (item.negative || item.negative_en) metadata.push(t('反向提示词　','Negative prompt · ')+(item.negative || item.negative_en));
   if (item.english && item.english !== item.prompt) metadata.push(t('模型提示词　','Model prompt · ')+item.english);
   if (item.png_metadata) metadata.push(t('PNG 文件已包含提示词和生成参数。','The PNG includes your prompt and settings.'));
+  if (item.mode === 'img2img' && !reference.matches(item)) {
+    metadata.push(t('历史记录只保存重绘参数，复用时需重新添加参考图。','Only the redraw settings were saved. Add the original reference again to reuse them.'));
+  }
   if (item.dictionary_warning) metadata.push($('dictionary-hint').textContent);
   else if (item.translator === 'dictionary') metadata.push(t('已用内置词典提取关键词。','Used the built-in dictionary.'));
   if (item.created_at) metadata.push(new Date(item.created_at).toLocaleString(t('zh-CN','en')));
   text('full-meta',metadata.join('\n'));
   $('full-actions').replaceChildren(...(sample
-    ? [button(t('使用示例','Use example'),'use',()=>reuse(item),'button primary')]
+    ? [button(t('使用示例','Use example'),'use',()=>reuse(item),'button primary'),referenceButton(item)]
     : actions(item).children));
   $('viewer').showModal();
   $('viewer').querySelector('.viewer-panel').scrollTop = 0;
@@ -714,7 +993,7 @@ function updateStatus(data, reset = false) {
     t('可用内存　','Free RAM · ')+memory, t('中文提示词　','Chinese prompts · ')+translation,
     data.recommend_low ? t('建议开启低显存模式，先生成一张图片。','Use low VRAM mode and start with one image.') : ''
   ].filter(Boolean).join('\n'));
-  $('generate').disabled = submitting || setupRunning || setupStarting;
+  updateGenerate();
 }
 function skippedText(skipped) {
   if (!skipped?.total) return '';
@@ -794,6 +1073,7 @@ function preferences(tab = 'env-tab') {
 click('settings',() => preferences());
 click('connection',() => preferences(setupRunning ? 'translation-tab' : 'env-tab'));
 click('manage-models',() => preferences('models-tab'));
+click('supported-models',() => preferences('models-tab'));
 click('open-models',() => switchTab($('models-tab')));
 for (const [id,route] of [['output','open-output'],['browser','open-browser']]) {
   click(id, async () => {
@@ -1129,7 +1409,7 @@ function busy(active) {
   show('generate',!active);
   show('cancel',active);
   show('job',active);
-  $('generate').disabled = submitting || !status || setupRunning || setupStarting;
+  updateGenerate();
 }
 async function updateJob(next) {
   const prior = job;
@@ -1155,8 +1435,9 @@ async function updateJob(next) {
       const follow = current === prior.session;
       if (next?.status === 'failed') error(next.message || t('生成失败。','Generation failed.'));
       else if (next?.status === 'cancelled') toast(t('已取消生成','Generation cancelled'));
-      else toast(t('生成完成，原图已保存。','Complete. Original saved.'));
-      if (follow && submission?.id === prior.id && $('prompt').value === submission.prompt &&
+      else toast(t('生成完成，成图已保存。','Done. Generated image saved.'));
+      if (follow && !imageMode() && !submission?.withImage && submission?.id === prior.id &&
+          $('prompt').value === submission.prompt &&
           (next?.status === 'completed' || next?.done)) {
         draft('');
         $('seed').value = -1;
@@ -1190,6 +1471,7 @@ async function refresh() {
       locale();
       return refresh();
     }
+    disconnected = false;
     updateStatus(reply);
     if (!started) {
       examples();
@@ -1200,6 +1482,7 @@ async function refresh() {
   } catch (err) {
     if (n !== requestNumber) return;
     $('connection').dataset.ready = 'false';
+    disconnected = true;
     text('status-label', t('连接中断','Disconnected'));
     $('connection').title = err.message;
     $('generate').disabled = true;
@@ -1226,7 +1509,11 @@ click('language', async () => {
   }
 });
 async function generate() {
-  if (submitting || isRunning(job) || !status) return;
+  if (submitting || isRunning(job) || !status || disconnected || reference.pending) return;
+  if (needsReference || imageUnsupported()) {
+    $(needsReference ? 'add-reference' : 'reference-model').focus();
+    return;
+  }
   if (setupRunning || setupStarting) return preferences('translation-tab');
   if (!status.ready) return preferences();
   if (missingModel || !$('model').value) {
@@ -1251,11 +1538,12 @@ async function generate() {
     return;
   }
   const selected = selectedModel();
+  const token = reference.serial;
   if (selected?.risk) {
     const proceed = await confirmAction(t('可用资源可能不足','Low memory warning'),
       t('加载此模型可能耗尽可用内存或显存，导致电脑长时间卡顿。建议保存工作，或改用较小的模型。','Loading this model may exhaust RAM or VRAM and freeze your computer. Save your work or use a smaller model.'),
       t('仍要生成','Generate anyway'));
-    if (!proceed || selectedModel()?.id !== selected.id || submitting || isRunning(job)) return;
+    if (!proceed || selectedModel()?.id !== selected.id || submitting || isRunning(job) || reference.serial !== token || imageUnsupported()) return;
   }
   error('');
   const [width,height] = sizes[ratio];
@@ -1267,7 +1555,14 @@ async function generate() {
     low_vram:$('low').checked, auto_negative:$('auto_negative').checked, png_metadata:$('png_metadata').checked
   };
   if (profile().guidance != null) request.guidance = Number($('guidance').value);
-  if (parent) request.parent_id = parent.id;
+  if (reference.source) {
+    try {
+      request.reference = reference.payload(width,height);
+      request.denoise = Number($('denoise').value);
+    } catch {
+      return error(t('参考图读取失败，请重新添加。','Unable to prepare the reference. Add it again.'));
+    }
+  } else if (parent) request.parent_id = parent.id;
   current = session;
   clearTimeout(pollTimer);
   ++requestNumber;
@@ -1277,13 +1572,14 @@ async function generate() {
   try {
     const next = await api('generate',request);
     show('dictionary-hint',!!next.dictionary_warning && !profile().native);
-    submission = {id:next.id,prompt:original};
+    submission = {id:next.id,prompt:original,withImage:!!request.reference};
+    if (request.reference && reference.serial === token) reference.remember(next.id,width,height);
     if (!isRunning(next)) job = {...next,status:'queued'};
     await updateJob(next);
   } catch (e) { error(e.message); }
   finally {
     submitting = false;
-    $('generate').disabled = false;
+    updateGenerate();
     refresh();
   }
 }

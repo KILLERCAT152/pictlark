@@ -19,6 +19,8 @@ def embed(png, item):
                   positive_prompt=item["english"], negative_prompt=item["negative_en"])
     if item.get("guidance") is not None:
         params["guidance"] = item["guidance"]
+    if item.get("mode") == "img2img":
+        params.update(mode="img2img", denoise=item["denoise"])
     # Keyword terminator, compression flag/method, empty language and translated keyword.
     data = b"PictLark\0\0\0\0\0" + json.dumps(
         params, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")

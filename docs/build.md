@@ -38,4 +38,5 @@ The packaging script reads an explicit source list, the two launchers and the pr
 - Extract to a new writable folder. Launch both clients and change the language twice. Confirm the empty library and the first-run paths. / 在新的可写目录解压，检查两个入口、语言切换、空白作品库和初始路径。
 - Configure a trusted checkpoint. Generate three pictures with different seeds. Reopen their PNGs. Test cancel, reuse, favorites and removal. / 配置可信模型，连续生成三张不同种子的图片，重新打开 PNG，验证取消、复用、收藏与移除。
 - In a temporary profile, make a previously used checkpoint unavailable. Reopen a past session. Check that generation waits for manual selection. / 在临时配置中让旧模型不可用，重开历史会话，确认手动选择新模型之前无法继续生成。
+- Drop a photo, verify orientation, resize, redraw and drag the comparison divider. Clear it and generate from text again. Reuse a past record and check that no reference is restored. / 拖入照片，核对方向和比例，重绘后拖动对比分界线。移除后再文生图，复用历史记录时确认不会恢复原图。
 - Check that the archive excludes settings, logs, local paths, model weights and the private library. / 确认发布包不包含个人设置、日志、个人路径、模型权重与私人作品库。

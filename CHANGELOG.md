@@ -1,5 +1,13 @@
 # Changes · 更新记录
 
+## 0.3.0
+
+- Redraw local PNG, JPEG and WebP images from a file, the clipboard, examples or the library. / 新增图生图，可选择、拖入、粘贴本地图片，或使用示例与作品。
+- Preview the exact crop, set strength from 10% to 100% and compare the result with the source in the same window. / 预览实际裁切范围，重绘强度可调 10% 至 100%，同一窗口支持滑动对比。
+- Use the selected model's VAE and sampler in all ten profiles. Validate bounded RGB data locally and exclude inputs from history and PNG metadata. / 10 种配置沿用各自的 VAE 与采样流程。本机校验像素大小，作品记录及 PNG 参数不写入参考图。
+- Reuse local connections for image previews and status checks. / 浏览预览图和检查状态时可复用本机连接。
+- [Image-to-image guide](docs/guide.md#reference) · [图生图指南](docs/guide.zh-CN.md#reference)
+
 ## 0.2.0
 
 - Detect complete SDXL and SD 1.5 checkpoints by tensor headers. Pair separate FLUX.1, FLUX.2, Qwen-Image, Qwen-Image 2.1 Turbo and Z-Image-Turbo components automatically or by hand. / 通过文件头识别完整 SDXL 与 SD 1.5 模型。新增 FLUX.1、FLUX.2、Qwen-Image、Qwen-Image 2.1 Turbo、Z-Image-Turbo 的自动与手动组合。

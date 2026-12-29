@@ -53,11 +53,21 @@ models/
 
 SD 1.5 uses a 512 square or rectangles up to 768 on the long side. Other profiles start at 1024 square and have six comparable landscape and portrait sizes. These are starting points. Klein defaults target distilled variants. Check the model card for Base weights. Turbo and other fine-tunes can share tensor shapes. Verify variants and recommended settings yourself.
 
+<a id="reference"></a>
+## Redraw a reference image
+
+1. Select **Reference**, drag a local picture into the studio or paste an image. You can also choose **Use as reference** from an example or library item. PNG, JPEG and WebP are supported up to 24 MiB, 24 million pixels and 8192 px per side. URLs and SVG are not accepted.
+2. Check the preview. The app picks a nearby aspect ratio, respects photo orientation, fills transparency with white and crops to the center. Change the ratio to adjust the frame. The preview shows the exact pixels sent to the renderer.
+3. Describe the whole result, for example *a watercolor fox in a snowy forest, soft morning light*. Start at **55% strength**. Lower it towards 35% to keep the layout or raise it towards 70% for a new interpretation. At 100% the reference may have little influence. Try a lower setting for Turbo models. This is ordinary image-to-image sampling and cannot guarantee the same face or exact changes from instructions.
+4. Click **Redraw**. Open **Compare** on a matching result to slide between the crop and the finished image. Remove the reference to return to text-to-image. **Continue prompt** uses text only.
+
+The browser sends only resized RGB pixels over loopback, without the filename, path or EXIF. The local worker encodes them with the selected VAE. The app saves results and history, never a separate copy of the input. The result may still resemble your original. Replacing or clearing the reference or reloading the window ends comparison. When reusing settings later, add the input again.
+
 ## Prompts and images
 
 Qwen-Image and Z-Image accept Chinese directly. For SD and FLUX, use English, the built-in Chinese dictionary or the [optional translator](#translation). A warning flags substantial gaps in dictionary coverage. **Continue prompt** adds to a description and renders a new picture. It cannot preserve exact pixels or identities.
 
-Under **Advanced**, the quality negative prompt applies only to SD 1.5 and SDXL when your negative field is blank. Fixed-CFG profiles disable that field. **Embed settings in PNG** starts off. When enabled, `PictLark` in an uncompressed UTF-8 iTXt chunk contains the model name, architecture, original and effective prompts, seed, dimensions, steps, CFG, guidance when applicable, style, sampler and scheduler. Anyone receiving the PNG can read them. Reusing a history item does not turn this on.
+Under **Advanced**, the quality negative prompt applies only to SD 1.5 and SDXL when your negative field is blank. Fixed-CFG profiles disable that field. **Embed settings in PNG** starts off. When enabled, `PictLark` in an uncompressed UTF-8 iTXt chunk contains the model name, architecture, original and effective prompts, seed, dimensions, steps, CFG, guidance when applicable, style, sampler, scheduler, mode and redraw strength when applicable. Anyone receiving the PNG can read them. Reusing a history item does not turn this on.
 
 <a id="translation"></a>
 ## Offline translation
@@ -73,6 +83,7 @@ Under **Advanced**, the quality negative prompt applies only to SD 1.5 and SDXL 
 
 | Symptom | What to check |
 | --- | --- |
+| The crop cuts off the subject | Try a different aspect ratio or pre-crop the original locally before adding it again |
 | A model is missing | Rescan the correct folder type, read skip reasons and check the component table. GGUF and separate LoRA files are unsupported |
 | A newer node is missing | Select an up-to-date compatible ComfyUI, or switch to SD 1.5 / SDXL. Newer nodes load only on demand |
 | A model fails to load | Verify the exact weight variant, quantization support and matching VAE. Read `02-Runtime/engine/engine.log` locally |
@@ -85,6 +96,8 @@ Keep `02-Runtime` and `03-Output` private. They contain paths, logs, WebView dat
 
 <a id="tested"></a>
 ## Verification scope
+
+v0.3.0 adds offline image-to-image tests for all ten profiles and seven aspect ratios. They check pixel transport, VAE encoding, partial sampling and metadata with simulated inference. The interface is tested separately with example images.
 
 On Windows x64 with an RTX 4060 Laptop (8 GB), 16 GB RAM and ComfyUI 0.46.0, v0.2.0 produced two SD 1.5 PNGs in separate low-VRAM runs at 512 × 512, 8 steps, CFG 7. DreamShaper 8 used Chinese with a previously installed offline translator and UTF-8 metadata enabled. Anything V5 used English with metadata off. These smoke tests verify the render and PNG paths. They are not quality benchmarks.
 

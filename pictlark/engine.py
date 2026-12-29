@@ -14,12 +14,44 @@ import threading
 import time
 
 from .profiles import PROFILES
+from .reference import INVALID as _INVALID_REFERENCE, MAX_PIXELS
 
 
 _WORKER = Path(__file__).resolve().with_name("engine_worker.py")
 _IDLE_SECONDS = 90
 _STALL_SECONDS = 300
 _MISMATCH = "模型组件不匹配，请检查架构、文本编码器和 VAE。"
+_STALLED = "本地绘图引擎长时间无响应，请查看 engine.log。"
+
+
+def _send(stream, job, reference, cancel):
+    """One JSON line, followed by exactly width*height*3 raw bytes for img2img."""
+    # A Windows anonymous pipe can fill after only 4 KiB. Use the unbuffered
+    # writer in nonblocking mode so even a hung child cannot trap cancellation.
+    writer = stream.raw
+    os.set_blocking(writer.fileno(), False)
+    deadline = time.monotonic() + _STALL_SECONDS
+    for block in ((json.dumps(job) + "\n").encode(), reference):
+        if block is None:
+            continue
+        rest = memoryview(block)
+        retries = 0
+        while rest:
+            if cancel.is_set():
+                raise RuntimeError("已取消生成。")
+            try:
+                sent = writer.write(rest)
+            except BlockingIOError:
+                sent = None
+            if sent:
+                rest = rest[sent:]
+                retries = 0
+            elif time.monotonic() >= deadline:
+                raise RuntimeError(_STALLED)
+            else:
+                # Yield to the reader before resorting to timed polling.
+                retries += 1
+                time.sleep(0 if retries <= 128 else 0.001)
 
 
 def _messages(stream, events):
@@ -133,7 +165,8 @@ class Engine:
     def generate(self, checkpoint: Path, prompt: str, negative: str, width: int,
                  height: int, steps: int, cfg: float, seed: int, low_vram: bool,
                  progress: Callable[[int, str], None], cancel: threading.Event, *,
-                 architecture="sd15", encoders=(), vae=None, guidance=None) -> bytes:
+                 architecture="sd15", encoders=(), vae=None, guidance=None,
+                 reference: bytes | None = None, denoise: float | None = None) -> bytes:
         if not self._render.acquire(blocking=False):
             raise RuntimeError("本地绘图引擎正在工作，请等待当前任务完成。")
         try:
@@ -165,6 +198,13 @@ class Engine:
             job = dict(checkpoint=path, prompt=prompt, negative=negative, architecture=architecture,
                        encoders=encoders, vae=vae, guidance=guidance,
                        width=width, height=height, steps=steps, cfg=cfg, seed=seed)
+            if reference is not None or denoise is not None:
+                if (not profile["img2img"] or type(reference) is not bytes
+                        or max(width, height) > 1536 or width * height > MAX_PIXELS
+                        or len(reference) != width * height * 3
+                        or type(denoise) not in (int, float) or not 0.10 <= denoise <= 1.0):
+                    raise RuntimeError(_INVALID_REFERENCE)
+                job["denoise"] = denoise
             progress(0, "正在准备绘图")
             with self._state:
                 if self._timer is not None:
@@ -175,8 +215,7 @@ class Engine:
                     self.close()
                     self._start(low_vram)
                 process, events = self._process, self._events
-            process.stdin.write((json.dumps(job) + "\n").encode())
-            process.stdin.flush()
+            _send(process.stdin, job, reference, cancel)
             last = time.monotonic()
             while True:
                 if cancel.is_set():
@@ -185,7 +224,7 @@ class Engine:
                     event = events.get(timeout=0.1)
                 except queue.Empty:
                     if time.monotonic() - last > _STALL_SECONDS:
-                        raise RuntimeError("本地绘图引擎长时间无响应，请查看 engine.log。")
+                        raise RuntimeError(_STALLED)
                     continue
                 last = time.monotonic()
                 if event is None:
@@ -194,6 +233,8 @@ class Engine:
                     detail = event["error"]
                     if detail == "missing_nodes":
                         raise RuntimeError("当前 ComfyUI 缺少此模型所需的内置节点，请升级 ComfyUI 或切换模型。")
+                    if detail == "reference_encoding":
+                        raise RuntimeError("参考图编码失败，请检查 VAE 是否与模型匹配。")
                     if "out of memory" in detail.lower():
                         raise RuntimeError("显存不足，请开启低显存模式或降低分辨率。")
                     raise RuntimeError("本地模型加载或生成失败，请检查模型组合和 engine.log。")

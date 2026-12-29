@@ -11,7 +11,7 @@ def _profile(label, steps, cfg, roles=(), *, sizes=_MODERN, guidance=None, nativ
              fixed_cfg=False, sampler="euler", scheduler="simple"):
     return dict(label=label, sizes=sizes, steps=steps, cfg=cfg, guidance=guidance,
                 native=native, auto_negative=not roles, sampler=sampler, scheduler=scheduler,
-                roles=list(roles), fixed_cfg=fixed_cfg)
+                roles=list(roles), fixed_cfg=fixed_cfg, img2img=True)
 
 
 PROFILES = {

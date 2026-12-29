@@ -29,12 +29,16 @@ class DummyEngine:
         pass
 
 
-class ServerTest(unittest.TestCase):
+class ServerCase(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()
         self.root = root
+        # Test environments should not discover a contributor's real models or GPU.
+        self.enterContext(patch.object(catalog, "candidates", return_value=()))
+        self.enterContext(patch.object(catalog.Hardware, "snapshot",
+                                       return_value=dict(name="Test", total_mb=8192, free_mb=6500)))
         self.app = Studio(root, engine_class=DummyEngine)
         self.addCleanup(self.app.close)
         self.api = Server(self.app)
@@ -71,6 +75,109 @@ class ServerTest(unittest.TestCase):
         finally:
             conn.close()
 
+
+class PreviewConnectionTests(ServerCase):
+    def connect(self):
+        conn = HTTPConnection(self.api.host, timeout=5)
+        self.addCleanup(conn.close)
+        return conn
+
+    def test_shared_reads_have_a_limit_and_an_exact_length(self):
+        conn = self.connect()
+        paths = ("/api/history", "/examples/cat.png", "/api/examples", "/favicon.svg")
+        with patch.object(self.api.RequestHandlerClass, "max_reads", len(paths)):
+            conn.connect()
+            first = conn.sock
+            for path in paths:
+                conn.request("GET", path, headers={"Connection": "keep-alive"})
+                self.assertIs(conn.sock, first)
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.getheader("Cache-Control"), "no-store")
+                self.assertEqual(len(response.read()), int(response.getheader("Content-Length")))
+                self.assertEqual(response.will_close, path == paths[-1])
+        self.assertIsNone(conn.sock)
+
+    def test_every_read_gets_its_own_language_and_origin_check(self):
+        conn = self.connect()
+        conn.connect()
+        first = conn.sock
+        for lang, title in (("en", "Above the clouds"), ("zh", "日出云海")):
+            conn.request("GET", "/api/examples", headers={"Accept-Language": lang})
+            self.assertIs(conn.sock, first)
+            self.assertEqual(json.loads(conn.getresponse().read())["items"][0]["title"], title)
+        conn.request("GET", "/api/examples", headers={"Origin": "https://untrusted.invalid"})
+        self.assertIs(conn.sock, first)
+        response = conn.getresponse()
+        self.assertEqual(response.status, 403)
+        self.assertTrue(response.will_close)
+        response.read()
+
+    def test_ambiguous_requests_errors_and_explicit_close_are_never_pooled(self):
+        for path, headers, code in (
+            ("/", [("Content-Length", "1")], 400),
+            ("/", [("Content-Length", "0"), ("Content-Length", "0")], 400),
+            ("/", [("Transfer-Encoding", "chunked")], 400),
+            ("/", [("Expect", "100-continue")], 417),
+            ("/", [("Host", self.api.host)], 403),
+            ("/", [("Connection", "close")], 200),
+            ("/", [("Connection", "keep-alive"), ("Connection", "close")], 200),
+            ("/unknown", [], 404),
+        ):
+            with self.subTest(path=path, headers=headers):
+                conn = self.connect()
+                conn.putrequest("GET", path)
+                for key, value in headers:
+                    conn.putheader(key, value)
+                conn.endheaders()
+                response = conn.getresponse()
+                self.assertEqual(response.status, code)
+                self.assertTrue(response.will_close)
+                response.read()
+
+    def test_post_closes_shared_connection_and_starts_one_job(self):
+        self.prepare()
+        conn = self.connect()
+        conn.request("GET", "/api/status")
+        first = conn.sock
+        conn.getresponse().read()
+        conn.request("POST", "/api/generate", json.dumps(self.data),
+                     {"Content-Type": "application/json", "X-PictLark": "1"})
+        self.assertIs(conn.sock, first)
+        response = conn.getresponse()
+        self.assertEqual(response.status, 202)
+        self.assertTrue(response.will_close)
+        response.read()
+        self.app.task.join(5)
+        self.assertEqual(self.app.engine.seeds, [42])
+
+    def test_idle_browser_connection_expires(self):
+        conn = self.connect()
+        with patch.object(self.api.RequestHandlerClass, "timeout", 0.3):
+            conn.request("GET", "/favicon.svg")
+            response = conn.getresponse()
+            self.assertFalse(response.will_close)
+            response.read()
+            self.assertEqual(conn.sock.recv(1), b"")
+
+    def test_duplicate_write_headers_are_rejected_before_upload(self):
+        for field in ("X-PictLark", "Content-Type"):
+            with self.subTest(field=field):
+                conn = self.connect()
+                conn.putrequest("POST", "/api/generate")
+                headers = {"Content-Type": "application/json", "X-PictLark": "1", "Content-Length": "2"}
+                for key, value in headers.items():
+                    conn.putheader(key, value)
+                conn.putheader(field, headers[field])
+                conn.endheaders()
+                response = conn.getresponse()
+                self.assertEqual(response.status, 403)
+                self.assertTrue(response.will_close)
+                response.read()
+        self.assertIsNone(self.app.job)
+
+
+class ServerTest(ServerCase):
     def test_no_settings_onboarding(self):
         data=self.call("/api/status")
         self.assertFalse(data["ready"])

@@ -16,6 +16,7 @@ from . import __version__, catalog, png_metadata, probe, translation_setup
 from .engine import Engine
 from .profiles import PROFILES
 from .prompts import Assistant, STYLES
+from .reference import read_reference
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ACTIVE = {"queued", "running"}
@@ -284,6 +285,7 @@ class Studio:
             h = check(data, "height", profile["sizes"][0][1], 432, 1536)
             if [w, h] not in profile["sizes"]:
                 raise ValueError("不支持该分辨率。")
+            reference, denoise = read_reference(data, profile, w, h)
             cfg_scale = check(data, "cfg", profile["cfg"], 1, 15, float)
             guidance = profile["guidance"]
             if guidance is not None:
@@ -294,7 +296,10 @@ class Studio:
                 raise ValueError("生成参数超出可用范围。")
             seed = check(data, "seed", -1, -1, 4294967295)
             count = check(data, "count", 1, 1, 4)
+            job_id = uuid.uuid4().hex
+            mode = "img2img" if reference is not None else "txt2img"
             params = dict(model=model["id"], model_name=model["name"], session=session, prompt=prompt,
+                          job_id=job_id, mode=mode, denoise=denoise,
                           negative=negative, width=w, height=h, style=style, architecture=arch,
                           steps=check(data, "steps", profile["steps"], 1, 60), guidance=guidance,
                           cfg=cfg_scale, low_vram=low, auto_negative=quality, png_metadata=metadata,
@@ -312,16 +317,17 @@ class Studio:
                 self.engine = self.engine_class(self.runtime / "engine", Path(cfg["comfy_dir"]),
                                                 Path(cfg["python_exe"]), [p for dirs in roots.values() for p in dirs])
             self.cancel = threading.Event()
-            self.job = dict(id=uuid.uuid4().hex, status="queued", progress=0, message="正在准备绘图",
+            self.job = dict(id=job_id, mode=mode, status="queued", progress=0, message="正在准备绘图",
                             dictionary_warning=not profile["native"] and
                             self.assistant.dictionary_warning(prompt, negative, bool(base)),
                             session=session, count=count, done=0)
-            self.task = threading.Thread(target=self._render, args=(params, model, base),
+            # Never put reference pixels into params, which is copied to the gallery.
+            self.task = threading.Thread(target=self._render, args=(params, model, base, reference),
                                          name="render", daemon=True)
             self.task.start()
             return self.job.copy()
 
-    def _render(self, params, model, base):
+    def _render(self, params, model, base, reference):
         started = time.monotonic()
         try:
             with self.lock:
@@ -347,7 +353,8 @@ class Studio:
                                            params["steps"], params["cfg"], seed, params["low_vram"],
                                            progress, self.cancel, architecture=params["architecture"],
                                            encoders=model.get("encoders", ()), vae=model.get("vae"),
-                                           guidance=params["guidance"])
+                                           guidance=params["guidance"], reference=reference,
+                                           denoise=params["denoise"])
                 with self.lock:
                     if self.cancel.is_set():
                         break
